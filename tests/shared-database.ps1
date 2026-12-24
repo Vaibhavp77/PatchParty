@@ -1,0 +1,132 @@
+param([Parameter(Mandatory = $true)][string]$PostgresBin)
+$ErrorActionPreference = 'Stop'
+$root = Split-Path $PSScriptRoot -Parent
+$fixture = Join-Path $PSScriptRoot ('.database-' + [guid]::NewGuid().ToString('N'))
+$pgData = Join-Path $fixture 'database'
+$psql = Join-Path $PostgresBin 'psql.exe'
+$pgctl = Join-Path $PostgresBin 'pg_ctl.exe'
+$script:databaseChecks = 0
+$started = $false
+$listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+$listener.Start()
+$port = $listener.LocalEndpoint.Port
+$listener.Stop()
+
+function Db-Assert($condition, [string]$message) {
+    if (-not $condition) { throw "DATABASE FAIL: $message" }
+    $script:databaseChecks++
+    Write-Host "DATABASE PASS: $message"
+}
+function Literal([string]$text) { return "'" + $text.Replace("'", "''") + "'" }
+function Sql([string]$query, [string]$role = 'anon') {
+    $ErrorActionPreference = 'Continue'
+    $queryFile = Join-Path $fixture 'query.sql'
+    [IO.File]::WriteAllText($queryFile, "set role $role; $query", [Text.UTF8Encoding]::new($false))
+    $output = & $psql -X -w -h '127.0.0.1' -p $port -U postgres -d postgres -v 'ON_ERROR_STOP=1' -q -A -t -f $queryFile 2>&1 | Out-String
+    if ($LASTEXITCODE -ne 0) { throw $output }
+    return $output.Trim()
+}
+function Json([string]$query, [string]$role = 'anon') {
+    return (Sql $query $role | ConvertFrom-Json)
+}
+function Must-Fail([string]$query, [string]$pattern, [string]$message) {
+    $failed = $false
+    try { $null = Sql $query }
+    catch {
+        if ($_.Exception.Message -notmatch $pattern) { throw }
+        $failed = $true
+    }
+    Db-Assert $failed $message
+}
+function Install-Schema {
+    $output = & $psql -X -w -h '127.0.0.1' -p $port -U postgres -d postgres -v 'ON_ERROR_STOP=1' -q -f (Join-Path $root 'supabase\setup.sql') 2>&1 | Out-String
+    if ($LASTEXITCODE -ne 0) { throw $output }
+}
+
+try {
+    $env:PGCLIENTENCODING = 'UTF8'
+    [void][IO.Directory]::CreateDirectory($fixture)
+    & (Join-Path $PostgresBin 'initdb.exe') -D $pgData -U postgres --auth-local=trust --auth-host=trust --encoding=UTF8 --no-locale | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Test database initialization failed.' }
+    $startup = Start-Process -FilePath $pgctl -ArgumentList "-D `"$pgData`" -l `"$(Join-Path $fixture 'postgres.log')`" -o `"-h 127.0.0.1 -p $port`" -w start" -RedirectStandardOutput (Join-Path $fixture 'startup.out') -RedirectStandardError (Join-Path $fixture 'startup.err') -PassThru
+    $startup.WaitForExit()
+    if ($startup.ExitCode -ne 0) { throw 'Test database startup failed.' }
+    $started = $true
+    $null = Sql 'create role anon nologin; create role authenticated nologin; create role service_role nologin;' postgres
+    Install-Schema
+    Install-Schema
+    Db-Assert ($null -eq (Json 'select public.quiz_get_round();').round) 'Fresh project has no invented round or fake results'
+    Must-Fail "select public.quiz_set_organizer_password('not-a-real-password-12345');" 'permission denied' 'Anonymous callers cannot configure the organizer password'
+    Must-Fail 'select * from quiz_private.players;' 'permission denied' 'Private player data cannot be read directly'
+    $null = Sql "select public.quiz_set_organizer_password('local-test-password-not-for-production');" postgres
+    Db-Assert ((Json "select public.quiz_admin_login('wrong');").error -match 'not correct') 'Incorrect organizer password is rejected'
+    $admin = (Json "select public.quiz_admin_login('local-test-password-not-for-production');").token
+    Db-Assert ([bool]$admin) 'Organizer can obtain a server-side session'
+    $source = @(Get-Content (Join-Path $root 'questions.json') -Raw | ConvertFrom-Json)
+    $firstQuestions = ConvertTo-Json -InputObject @($source | Select-Object -First 10) -Depth 10 -Compress
+    $nextQuestions = ConvertTo-Json -InputObject @($source | Select-Object -Skip 10 -First 10) -Depth 10 -Compress
+    Must-Fail "select public.quiz_admin_create_round(gen_random_uuid(), $(Literal $firstQuestions)::jsonb);" 'session expired' 'Creating a shared round requires a valid organizer session'
+    $round = (Json "select public.quiz_admin_create_round('$admin', $(Literal $firstQuestions)::jsonb);").id
+    $lobby = Json 'select public.quiz_get_round();'
+    Db-Assert ($lobby.round.status -eq 'lobby' -and $lobby.round.questions.Count -eq 0) 'Lobby hides questions before the shared start'
+    $players = @()
+    $players += Json "select public.quiz_join_round('$round', 'Test Pal 01');"
+    Must-Fail "select public.quiz_join_round('$round', 'test pal 01');" 'already in this round' 'Duplicate display names are rejected case-insensitively'
+    for ($i = 2; $i -le 27; $i++) {
+        $name = 'Test Pal {0:00}' -f $i
+        $players += Json "select public.quiz_join_round('$round', '$name');"
+    }
+    Db-Assert ((Json 'select public.quiz_get_round();').round.joined -eq 27) 'All 27 participants can join one shared lobby'
+    Must-Fail "select public.quiz_join_round('$round', 'Player 28');" '27 places' 'The shared round enforces its 27-player capacity'
+    $token = $players[0].memberToken
+    Must-Fail "select public.quiz_save_answer('$token', 'q01', 0);" 'Wait for' 'Answers are rejected before the organizer starts'
+    $start = Json "select public.quiz_admin_start_round('$admin', '$round');"
+    Db-Assert (([datetimeoffset]$start.endsAt - [datetimeoffset]$start.startsAt).TotalSeconds -eq 180) 'All players share an exact 180-second server deadline'
+    $active = Json "select public.quiz_get_round('$token');"
+    Db-Assert ($active.round.questions.Count -eq 10 -and -not ($active.round.questions[0].PSObject.Properties.Name -contains 'answer')) 'Active round returns questions without the database answer key'
+    Must-Fail "select public.quiz_admin_create_round('$admin', $(Literal $nextQuestions)::jsonb);" 'round is running' 'Organizer cannot replace questions during an active timer'
+    Must-Fail "select public.quiz_save_answer('$token', 'q99999', 0);" 'Invalid answer' 'Unassigned questions cannot be answered'
+    Must-Fail "select public.quiz_save_answer('$token', 'q01', 4);" 'Invalid answer' 'Invalid choice indexes are rejected'
+    $hidden = Json "select public.quiz_leaderboard('$round');"
+    Db-Assert (-not $hidden.published -and -not ($hidden.PSObject.Properties.Name -contains 'rows')) 'Leaderboard exposes no scores before the deadline'
+    Must-Fail "select public.quiz_my_result('$token');" 'after the shared timer' 'Personal results are also locked before the deadline'
+    foreach ($question in ($source | Select-Object -First 10)) {
+        $null = Json "select public.quiz_save_answer('$token', '$($question.id)', $($question.answer));"
+    }
+    Db-Assert (@((Json "select public.quiz_get_round('$token');").player.answers.PSObject.Properties).Count -eq 10) 'Each selected answer is persisted before final submission'
+    $second = $players[1].memberToken
+    $index = 0
+    foreach ($question in ($source | Select-Object -First 10)) {
+        $choice = if ($index -lt 2) { ($question.answer + 1) % 4 } else { $question.answer }
+        $null = Json "select public.quiz_save_answer('$second', '$($question.id)', $choice);"
+        $index++
+    }
+    $null = Json "select public.quiz_submit_round('$token');"
+    Must-Fail "select public.quiz_save_answer('$token', 'q01', 1);" 'already final' 'An early final submission cannot be changed'
+    Db-Assert (-not (Json "select public.quiz_leaderboard('$round');").published) 'Early completion does not publish scores ahead of everyone else'
+    $null = Sql "with t as materialized (select clock_timestamp() as at) update quiz_private.rounds set starts_at = t.at - interval '181 seconds', ends_at = t.at - interval '1 second' from t where id = '$round';" postgres
+    Must-Fail "select public.quiz_save_answer('$second', 'q01', 0);" 'Time is up' 'The database rejects answers after the shared deadline'
+    Must-Fail "select public.quiz_join_round('$round', 'Late Arrival');" 'round has ended' 'Joining after the deadline is rejected'
+    $board = Json "select public.quiz_leaderboard('$round');"
+    Db-Assert ($board.published -and $board.rows.Count -eq 27) 'The deadline publishes all 27 registered participants together'
+    Db-Assert ($board.rows[0].score -eq 10 -and $board.rows[0].name -eq 'Test Pal 01') 'Server scoring ranks a fully correct participant first'
+    $autoFinished = $board.rows | Where-Object name -eq 'Test Pal 02'
+    Db-Assert ($autoFinished.score -eq 8 -and -not $autoFinished.submitted) 'Saved answers count even if the player never clicks Finish or closes the page'
+    $unanswered = $board.rows | Where-Object name -eq 'Test Pal 03'
+    Db-Assert ($unanswered.score -eq 0 -and $unanswered.answered -eq 0) 'Unanswered questions score zero'
+    Db-Assert (-not ($board.rows[0].PSObject.Properties.Name -contains 'member_token') -and -not ($board.rows[0].PSObject.Properties.Name -contains 'answers')) 'Published leaderboard does not expose participant tokens or individual answer records'
+    $mine = Json "select public.quiz_my_result('$token');"
+    Db-Assert ($mine.questions.Count -eq 10 -and $mine.answers.q01 -eq $source[0].answer) 'A participant can review their own answers after the deadline'
+    Must-Fail 'select public.quiz_my_result(gen_random_uuid());' 'not found' 'An unknown participant token cannot retrieve a review'
+    Must-Fail "select public.quiz_admin_create_round('$admin', $(Literal $firstQuestions)::jsonb);" 'replace all ten' 'A refreshed lobby must replace all ten prior questions'
+    $next = Json "select public.quiz_admin_create_round('$admin', $(Literal $nextQuestions)::jsonb);"
+    Db-Assert ($next.id -ne $round -and (Json "select public.quiz_leaderboard('$round');").rows.Count -eq 27) 'A new lobby preserves the previous public leaderboard'
+    Install-Schema
+    Db-Assert ((Json "select public.quiz_leaderboard('$round');").rows.Count -eq 27) 'Re-running setup preserves existing results'
+    $null = Sql "select public.quiz_admin_logout('$admin');"
+    Must-Fail "select public.quiz_admin_status('$admin');" 'session expired' 'Organizer logout revokes the database session'
+    Write-Host "All $script:databaseChecks shared-database checks passed."
+} finally {
+    if ($started) { & $pgctl -D $pgData -m immediate -w stop | Out-Null }
+    if (Test-Path $fixture) { Remove-Item -LiteralPath $fixture -Recurse -Force }
+}

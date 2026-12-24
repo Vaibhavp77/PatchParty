@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#7356ed">
+  <meta name="description" content="A tiny Friday brain break for your ConfigMgr crew. Ten easy questions, a few laughs, and absolutely no production reboots.">
+  <title>Patch Party — Your Friday side quest</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="page-noise" aria-hidden="true"></div>
+  <header class="site-header wrap">
+    <a class="brand" href="#" aria-label="Patch Party home">
+      <span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <span>patch<span class="brand-light">party</span><span class="brand-dot">.</span></span>
+    </a>
+    <nav aria-label="Main navigation">
+      <a href="#how-it-works" class="nav-link">The game plan</a>
+      <button class="nav-link" id="organizer-open">Organizer lounge <span aria-hidden="true">↗</span></button>
+    </nav>
+    <span class="header-pill"><span class="live-dot"></span> A little Friday energy</span>
+  </header>
+
+  <main class="wrap" id="main">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="little-star" aria-hidden="true">✦</span> YOUR WEEKLY CONFIGMGR SIDE QUEST</div>
+        <h1 id="hero-title">Big patch energy.<br><span>Zero patch panic.</span></h1>
+        <p>Close a few tabs. Open your curious side.<br>Ten easy questions. A couple of laughs. Your Friday, upgraded.</p>
+        <div class="hero-meta"><span><span class="meta-symbol">◷</span> 2–3 minutes</span><span><span class="meta-symbol">▦</span> 10 tiny challenges</span><span><span class="meta-symbol">♡</span> Zero pressure</span></div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <span class="orbit orbit-one"></span><span class="orbit orbit-two"></span>
+        <span class="art-spark spark-one">✦</span><span class="art-spark spark-two">+</span>
+        <span class="art-pill pill-top"><span class="green-dot"></span> Friday.exe is running</span>
+        <div class="terminal">
+          <div class="terminal-top"><span></span><span></span><span></span><b>good-vibes.config</b></div>
+          <div class="terminal-body"><span class="code-muted">// deployment plan</span><br><span class="code-purple">const</span> friday = {<br>&nbsp; stress: <span class="code-green">false</span>,<br>&nbsp; curiosity: <span class="code-orange">"high"</span>,<br>&nbsp; reboot: <span class="code-purple">"your brain"</span><br>};<br><span class="code-muted">&gt; ready to play</span><span class="cursor"></span></div>
+        </div>
+        <div class="art-sticker"><span>✓</span><div>100% good vibes<small>0 production changes</small></div></div>
+        <span class="art-loop">↝</span>
+      </div>
+    </section>
+
+    <section class="dashboard-grid" aria-label="This week's game">
+      <article class="quest-card">
+        <div class="quest-card-top"><span class="quest-label"><span aria-hidden="true">✧</span> THE FRIDAY FIX</span><span class="edition" id="edition">THIS WEEK'S EDITION</span></div>
+        <div class="quest-content">
+          <div class="quest-text"><span class="level-pill">EASY MODE · EVERYONE'S INVITED</span><h2>Ready, set,<br>ConfigMgr!</h2><p>Updates, OSD, apps, and security.<br class="desktop-break"> A whole console of tiny adventures.</p></div>
+          <div class="puzzle-art" aria-hidden="true">
+            <div class="puzzle-tile tile-one">?</div><div class="puzzle-tile tile-two">✓</div><div class="puzzle-tile tile-three">↻</div><div class="puzzle-tile tile-four">!</div><span class="puzzle-spark">✦</span>
+          </div>
+        </div>
+        <div class="quest-bottom"><button class="button button-white" id="join-open">Let's play <span aria-hidden="true">→</span></button><span class="quest-note">No trick questions. Just a little brain confetti.</span></div>
+      </article>
+
+      <aside class="crew-card">
+        <div class="card-heading"><span class="eyebrow">THE CREW CHECK-IN</span><span class="people-icon" aria-hidden="true">♧</span></div>
+        <div class="crew-count"><strong id="submitted-count">—</strong><span>/ 27</span><span class="crew-caption">side quests completed</span></div>
+        <div class="avatar-stack" aria-hidden="true"><span>CM</span><span>KB</span><span>DP</span><span>IT</span><span>+23</span></div>
+        <div class="crew-track" role="progressbar" aria-label="Team submissions" aria-valuemin="0" aria-valuemax="27" aria-valuenow="0" id="crew-progress"><span id="crew-fill"></span></div>
+        <p id="crew-message">A little teamwork makes the patch work.</p>
+        <div class="crew-footer"><span class="tiny-shield">✓</span> Answers go to your manager.<br><span>No public leaderboard. Just learning.</span></div>
+      </aside>
+    </section>
+
+    <section class="lower-grid">
+      <article class="topics-card"><div class="section-mini-heading"><h3>Your MECM console, remixed</h3><span>8 TOPIC AREAS</span></div><div class="topic-tags"><span><i class="tag-dot lavender"></i>Software updates</span><span><i class="tag-dot mint"></i>OSD</span><span><i class="tag-dot peach"></i>App management</span><span><i class="tag-dot blue"></i>Core infrastructure</span><span><i class="tag-dot mint"></i>Endpoint Protection</span><span><i class="tag-dot lavender"></i>Device compliance</span><span><i class="tag-dot blue"></i>MECM console</span><span><i class="tag-dot peach"></i>Clients &amp; content</span></div><p>360 easy questions. Real concepts. Not-so-serious delivery.</p></article>
+      <article class="next-card"><div class="calendar-icon" aria-hidden="true"><span>FRI</span><b id="next-day">—</b></div><div><span class="eyebrow">FRESH QUESTIONS, EVERY FRIDAY</span><h3>Your next brain break: <span id="next-date">loading…</span></h3><p id="schedule-note">Same link. New questions. Good tradition.</p></div><span class="next-arrow" aria-hidden="true">↗</span></article>
+    </section>
+
+    <section class="how-section" id="how-it-works" aria-labelledby="how-title">
+      <div class="how-title"><span class="eyebrow">SMALL QUEST. BIG FRIDAY MOOD.</span><h2 id="how-title">Three steps. No change request.</h2></div>
+      <div class="steps"><article><span class="step-number">01</span><div><h3>Grab your invite</h3><p>Use your personal team link or invite code. Your organizer has it.</p></div></article><article><span class="step-number">02</span><div><h3>Give your brain a snack</h3><p>Pick your answers. The timer is a friendly nudge, not a deadline.</p></div></article><article><span class="step-number">03</span><div><h3>Learn. Laugh. Log off.</h3><p>See your explanations. When all 27 finish, the team report is ready.</p></div></article></div>
+    </section>
+    <section class="practice-strip"><span aria-hidden="true">☕</span><p>Just looking around? Try a practice round.<small>Practice answers stay out of your team's report.</small></p><button class="button button-outline" id="practice-open">Take a test drive <span aria-hidden="true">→</span></button></section>
+  </main>
+  <footer class="wrap site-footer"><span>Made for the humans behind the deployments.</span><span>Keep calm &amp; check the logs. <span class="footer-star">✦</span></span></footer>
+
+  <dialog id="join-dialog" class="small-dialog">
+    <form id="join-form">
+      <button type="button" class="close-button" data-close="join-dialog" aria-label="Close">×</button>
+      <span class="modal-emoji" aria-hidden="true">✦</span><span class="eyebrow">YOUR FRIDAY STARTS HERE</span><h2>Hey, patch pal.</h2><p>Paste your personal invite code below. It's how we know which teammate to cheer for.</p>
+      <label for="invite-code">Your invite code</label><input id="invite-code" name="code" autocomplete="off" spellcheck="false" required maxlength="200" placeholder="Your organizer has this">
+      <p class="form-error" id="join-error" role="alert"></p><button class="button button-purple full-width" type="submit">Enter the party <span aria-hidden="true">→</span></button>
+    </form>
+  </dialog>
+
+  <dialog id="quiz-dialog" class="quiz-dialog" aria-labelledby="quiz-title">
+    <div class="quiz-top"><span class="brand-small">patchparty<span>.</span></span><span id="quiz-mode" class="quiz-mode">THE FRIDAY FIX</span><button class="close-button" id="quiz-close" aria-label="Close quiz">×</button></div>
+    <div id="quiz-play">
+      <div class="quiz-metadata"><span id="quiz-question-number">QUESTION 01 / 10</span><span class="timer"><span aria-hidden="true">◷</span> <span id="quiz-timer">0:00</span><small>no rush</small></span></div>
+      <div id="question-dots" class="question-dots" aria-label="Question navigation"></div>
+      <span class="question-category" id="question-category"></span><h2 id="quiz-title"></h2>
+      <fieldset id="answer-options" class="answer-options"><legend class="sr-only">Choose one answer</legend></fieldset>
+      <p class="quiz-help" id="quiz-help">Your best guess is welcome here.</p><p class="form-error" id="quiz-error" role="alert"></p>
+      <div class="quiz-bottom"><button class="button button-outline" id="quiz-back">← Back</button><span id="answers-count">0 of 10 answered</span><button class="button button-purple" id="quiz-next">Next question →</button></div>
+    </div>
+    <div id="quiz-results" hidden></div>
+  </dialog>
+
+  <dialog id="login-dialog" class="small-dialog">
+    <form id="login-form"><button type="button" class="close-button" data-close="login-dialog" aria-label="Close">×</button><span class="modal-emoji" aria-hidden="true">⌘</span><span class="eyebrow">FOR THE PARTY PLANNERS</span><h2>Organizer lounge.</h2><p>Manage your crew, shuffle the questions, and collect the Friday wisdom.</p><label for="organizer-password">Organizer password</label><input type="password" id="organizer-password" autocomplete="current-password" required><p class="form-error" id="login-error" role="alert"></p><button class="button button-purple full-width" type="submit">Open the lounge <span aria-hidden="true">→</span></button></form>
+  </dialog>
+
+  <dialog id="admin-dialog" class="admin-dialog" aria-labelledby="admin-title">
+    <div class="admin-header"><div><span class="eyebrow">YOU'RE THE PARTY PLANNER</span><h2 id="admin-title">Organizer lounge<span>.</span></h2></div><button class="close-button" data-close="admin-dialog" aria-label="Close">×</button></div>
+    <div class="admin-toolbar"><p id="admin-summary"></p><button class="button button-purple" id="refresh-round">↻ New questions for everyone</button></div>
+    <div class="admin-callout">A shared refresh starts a new round for everyone within 8 seconds. Old submissions stay in the archive. Unsaved answers in the replaced round will be cleared.</div>
+    <div class="admin-tabs" role="tablist" aria-label="Organizer sections"><button id="roster-tab" role="tab" aria-selected="true" aria-controls="roster-panel">The 27-person crew</button><button id="reports-tab" role="tab" aria-selected="false" aria-controls="reports-panel" tabindex="-1">Results &amp; reports</button></div>
+    <section id="roster-panel" role="tabpanel" aria-labelledby="roster-tab"><div class="panel-heading"><p>Add real names, save, then share each person's private invite link.</p><button class="button button-outline button-small" id="save-roster">Save names</button></div><p class="muted small">Invite links identify teammates; share each privately. Name changes after submissions apply from the next round.</p><div id="roster-list" class="roster-list"></div></section>
+    <section id="reports-panel" role="tabpanel" aria-labelledby="reports-tab" hidden><div class="mail-status" id="mail-status"></div><div id="round-history"></div></section>
+    <div class="admin-footer"><span id="bank-size"></span><button class="text-button" id="logout">Sign out</button></div>
+  </dialog>
+  <dialog id="confirm-dialog" class="small-dialog"><span class="modal-emoji" aria-hidden="true">↻</span><h2>A fresh side quest?</h2><p>This replaces all 10 questions for everyone and starts a new round. In-progress answers will be cleared. Submitted answers stay safely archived.</p><div class="confirm-actions"><button class="button button-outline" data-close="confirm-dialog">Keep this round</button><button class="button button-purple" id="confirm-refresh">Yes, mix it up</button></div><p class="form-error" id="refresh-error" role="alert"></p></dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

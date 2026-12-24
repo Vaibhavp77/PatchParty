@@ -1,0 +1,326 @@
+-- Run in your own Supabase project's SQL Editor. Re-running preserves existing rounds.
+create schema if not exists quiz_private;
+create schema if not exists extensions;
+create extension if not exists pgcrypto with schema extensions;
+revoke all on schema quiz_private from public, anon, authenticated;
+
+create table if not exists quiz_private.settings (
+  singleton boolean primary key default true check (singleton),
+  organizer_hash text not null
+);
+create table if not exists quiz_private.admin_sessions (
+  token uuid primary key default gen_random_uuid(),
+  expires_at timestamptz not null default (clock_timestamp() + interval '8 hours')
+);
+create table if not exists quiz_private.login_attempts (
+  attempted_at timestamptz not null default clock_timestamp()
+);
+create table if not exists quiz_private.rounds (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default clock_timestamp(),
+  starts_at timestamptz,
+  ends_at timestamptz,
+  questions jsonb not null check (jsonb_array_length(questions) = 10),
+  check ((starts_at is null and ends_at is null) or
+         (starts_at is not null and ends_at = starts_at + interval '3 minutes'))
+);
+create table if not exists quiz_private.players (
+  id uuid primary key default gen_random_uuid(),
+  member_token uuid not null unique default gen_random_uuid(),
+  round_id uuid not null references quiz_private.rounds(id),
+  name text not null check (char_length(btrim(name)) between 1 and 40),
+  answers jsonb not null default '{}'::jsonb,
+  joined_at timestamptz not null default clock_timestamp(),
+  submitted_at timestamptz
+);
+create unique index if not exists quiz_player_names on quiz_private.players(round_id, lower(name));
+create index if not exists quiz_player_rounds on quiz_private.players(round_id);
+create index if not exists quiz_round_order on quiz_private.rounds(created_at desc);
+alter table quiz_private.settings enable row level security;
+alter table quiz_private.admin_sessions enable row level security;
+alter table quiz_private.login_attempts enable row level security;
+alter table quiz_private.rounds enable row level security;
+alter table quiz_private.players enable row level security;
+revoke all on all tables in schema quiz_private from public, anon, authenticated;
+
+create or replace function public.quiz_set_organizer_password(p_password text)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if p_password is null or char_length(p_password) < 16 or octet_length(p_password) > 72 then
+    raise exception 'Choose a password with at least 16 characters and at most 72 bytes.';
+  end if;
+  insert into quiz_private.settings(singleton, organizer_hash)
+  values (true, extensions.crypt(p_password, extensions.gen_salt('bf', 12)))
+  on conflict (singleton) do update set organizer_hash = excluded.organizer_hash;
+  delete from quiz_private.admin_sessions;
+end;
+$$;
+revoke all on function public.quiz_set_organizer_password(text) from public, anon, authenticated;
+grant execute on function public.quiz_set_organizer_password(text) to service_role;
+
+create or replace function quiz_private.check_admin(p_token uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from quiz_private.admin_sessions where token = p_token and expires_at > clock_timestamp()) then
+    raise exception 'Organizer session expired. Please sign in again.';
+  end if;
+end;
+$$;
+revoke all on function quiz_private.check_admin(uuid) from public, anon, authenticated;
+
+create or replace function public.quiz_admin_login(p_password text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_hash text; v_token uuid;
+begin
+  perform pg_advisory_xact_lock(726310);
+  delete from quiz_private.login_attempts where attempted_at < clock_timestamp() - interval '1 minute';
+  if (select count(*) from quiz_private.login_attempts) >= 10 then
+    return jsonb_build_object('error', 'Too many sign-in attempts. Try again in a minute.');
+  end if;
+  insert into quiz_private.login_attempts default values;
+  select organizer_hash into v_hash from quiz_private.settings where singleton;
+  if v_hash is null then
+    return jsonb_build_object('error', 'The project owner must set the organizer password in the Supabase SQL Editor.');
+  end if;
+  if p_password is null or octet_length(p_password) > 72 or
+     extensions.crypt(p_password, v_hash) is distinct from v_hash then
+    return jsonb_build_object('error', 'That organizer password is not correct.');
+  end if;
+  delete from quiz_private.admin_sessions where expires_at <= clock_timestamp();
+  insert into quiz_private.admin_sessions default values returning token into v_token;
+  return jsonb_build_object('token', v_token);
+end;
+$$;
+
+create or replace function public.quiz_admin_logout(p_admin_token uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  delete from quiz_private.admin_sessions where token = p_admin_token;
+end;
+$$;
+
+create or replace function public.quiz_admin_status(p_admin_token uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+begin
+  perform quiz_private.check_admin(p_admin_token);
+  return jsonb_build_object(
+    'rounds', coalesce((select jsonb_agg(jsonb_build_object(
+      'id', r.id, 'createdAt', r.created_at, 'startsAt', r.starts_at, 'endsAt', r.ends_at,
+      'joined', (select count(*) from quiz_private.players p where p.round_id = r.id)
+    ) order by r.created_at desc) from quiz_private.rounds r), '[]'::jsonb),
+    'usedIds', coalesce((select jsonb_agg(distinct q->>'id')
+      from quiz_private.rounds r cross join lateral jsonb_array_elements(r.questions) q), '[]'::jsonb),
+    'previousIds', coalesce((select jsonb_agg(q->>'id') from jsonb_array_elements(
+      (select questions from quiz_private.rounds order by created_at desc limit 1)) q), '[]'::jsonb),
+    'serverNow', clock_timestamp()
+  );
+end;
+$$;
+
+create or replace function public.quiz_admin_create_round(p_admin_token uuid, p_questions jsonb)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_previous quiz_private.rounds; v_id uuid;
+begin
+  perform quiz_private.check_admin(p_admin_token);
+  perform pg_advisory_xact_lock(726311);
+  select * into v_previous from quiz_private.rounds order by created_at desc limit 1;
+  if v_previous.ends_at > clock_timestamp() then
+    raise exception 'The current three-minute round is running. Wait for its deadline.';
+  end if;
+  if jsonb_typeof(p_questions) is distinct from 'array' or jsonb_array_length(p_questions) <> 10 then
+    raise exception 'Provide exactly ten questions.';
+  end if;
+  if exists (
+    select 1 from jsonb_array_elements(p_questions) q where
+      jsonb_typeof(q->'id') is distinct from 'string' or (q->>'id') !~ '^q[0-9]+$' or
+      jsonb_typeof(q->'prompt') is distinct from 'string' or char_length(q->>'prompt') not between 1 and 200 or
+      jsonb_typeof(q->'category') is distinct from 'string' or
+      jsonb_typeof(q->'explanation') is distinct from 'string' or
+      jsonb_typeof(q->'options') is distinct from 'array' or
+      jsonb_array_length(q->'options') <> 4 or
+      jsonb_typeof(q->'answer') is distinct from 'number' or (q->>'answer') !~ '^[0-3]$'
+  ) then raise exception 'A question has invalid fields.'; end if;
+  if (select count(distinct q->>'id') from jsonb_array_elements(p_questions) q) <> 10 then
+    raise exception 'Question IDs must be unique.';
+  end if;
+  if exists (
+    select 1 from jsonb_array_elements(p_questions) q,
+      lateral jsonb_array_elements(q->'options') choice
+    where jsonb_typeof(choice) <> 'string' or char_length(choice #>> '{}') not between 1 and 300
+  ) then raise exception 'Answer choices must be short text.'; end if;
+  if exists (
+    select 1 from jsonb_array_elements(p_questions) q
+    join jsonb_array_elements(coalesce(v_previous.questions, '[]'::jsonb)) old on old->>'id' = q->>'id'
+  ) then raise exception 'A fresh round must replace all ten previous questions.'; end if;
+  insert into quiz_private.rounds(questions) values (p_questions) returning id into v_id;
+  return jsonb_build_object('id', v_id, 'serverNow', clock_timestamp());
+end;
+$$;
+
+create or replace function public.quiz_admin_start_round(p_admin_token uuid, p_round_id uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_round quiz_private.rounds; v_start timestamptz;
+begin
+  perform quiz_private.check_admin(p_admin_token);
+  perform pg_advisory_xact_lock(726311);
+  select * into v_round from quiz_private.rounds where id = p_round_id for update;
+  if not found or p_round_id <> (select id from quiz_private.rounds order by created_at desc limit 1) then
+    raise exception 'This is not the current lobby.';
+  end if;
+  if v_round.starts_at is not null then raise exception 'This round has already started.'; end if;
+  if not exists (select 1 from quiz_private.players where round_id = p_round_id) then
+    raise exception 'Ask at least one player to join the lobby before starting.';
+  end if;
+  v_start := clock_timestamp();
+  update quiz_private.rounds set starts_at = v_start, ends_at = v_start + interval '3 minutes' where id = p_round_id;
+  return jsonb_build_object('startsAt', v_start, 'endsAt', v_start + interval '3 minutes', 'serverNow', clock_timestamp());
+end;
+$$;
+
+create or replace function public.quiz_get_round(p_member_token uuid default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_round quiz_private.rounds; v_player quiz_private.players; v_now timestamptz;
+begin
+  select * into v_round from quiz_private.rounds order by created_at desc limit 1;
+  v_now := clock_timestamp();
+  if not found then return jsonb_build_object('round', null, 'serverNow', v_now); end if;
+  select * into v_player from quiz_private.players where member_token = p_member_token and round_id = v_round.id;
+  return jsonb_build_object(
+    'serverNow', v_now,
+    'round', jsonb_build_object(
+      'id', v_round.id, 'startsAt', v_round.starts_at, 'endsAt', v_round.ends_at,
+      'status', case when v_round.starts_at is null then 'lobby' when v_now < v_round.ends_at then 'active' else 'ended' end,
+      'joined', (select count(*) from quiz_private.players where round_id = v_round.id), 'capacity', 27,
+      'questions', case when v_round.starts_at is null then '[]'::jsonb else
+        (select jsonb_agg(q - 'answer' - 'explanation' order by position)
+         from jsonb_array_elements(v_round.questions) with ordinality as items(q, position)) end
+    ),
+    'player', case when v_player.id is null then null else jsonb_build_object(
+      'id', v_player.id, 'name', v_player.name, 'answers', v_player.answers, 'submittedAt', v_player.submitted_at
+    ) end
+  );
+end;
+$$;
+
+create or replace function public.quiz_join_round(p_round_id uuid, p_name text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_round quiz_private.rounds; v_player quiz_private.players;
+begin
+  select * into v_round from quiz_private.rounds where id = p_round_id for update;
+  if not found or p_round_id <> (select id from quiz_private.rounds order by created_at desc limit 1) then
+    raise exception 'A new lobby is available. Refresh the page.';
+  end if;
+  if v_round.ends_at <= clock_timestamp() then raise exception 'This round has ended. Open the leaderboard.'; end if;
+  if char_length(btrim(p_name)) not between 1 and 40 or p_name is null then
+    raise exception 'Choose a display name with 1 to 40 characters.';
+  end if;
+  if (select count(*) from quiz_private.players where round_id = p_round_id) >= 27 then
+    raise exception 'All 27 places in this round are taken.';
+  end if;
+  insert into quiz_private.players(round_id, name) values (p_round_id, btrim(p_name)) returning * into v_player;
+  return jsonb_build_object('memberToken', v_player.member_token, 'name', v_player.name, 'serverNow', clock_timestamp());
+exception when unique_violation then
+  raise exception 'That display name is already in this round. Choose a distinct name.';
+end;
+$$;
+
+create or replace function public.quiz_save_answer(p_member_token uuid, p_question_id text, p_choice integer)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_player quiz_private.players; v_round quiz_private.rounds;
+begin
+  select * into v_player from quiz_private.players where member_token = p_member_token for update;
+  if not found then raise exception 'Join the round before answering.'; end if;
+  select * into v_round from quiz_private.rounds where id = v_player.round_id;
+  if v_round.starts_at is null then raise exception 'Wait for the organizer to start.'; end if;
+  if clock_timestamp() >= v_round.ends_at then raise exception 'Time is up. Answers are closed.'; end if;
+  if v_player.submitted_at is not null then raise exception 'Your answers are already final.'; end if;
+  if p_choice is null or p_choice not between 0 and 3 or not exists (
+    select 1 from jsonb_array_elements(v_round.questions) q where q->>'id' = p_question_id
+  ) then raise exception 'Invalid answer.'; end if;
+  update quiz_private.players set answers = answers || jsonb_build_object(p_question_id, p_choice) where id = v_player.id;
+  return jsonb_build_object('saved', true, 'serverNow', clock_timestamp());
+end;
+$$;
+
+create or replace function public.quiz_submit_round(p_member_token uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_player quiz_private.players; v_round quiz_private.rounds;
+begin
+  select * into v_player from quiz_private.players where member_token = p_member_token for update;
+  if not found then raise exception 'Join the round first.'; end if;
+  select * into v_round from quiz_private.rounds where id = v_player.round_id;
+  if v_round.starts_at is null then raise exception 'This round has not started.'; end if;
+  if clock_timestamp() >= v_round.ends_at then raise exception 'Time is up. Saved answers are already counted.'; end if;
+  update quiz_private.players set submitted_at = coalesce(submitted_at, clock_timestamp()) where id = v_player.id;
+  return jsonb_build_object('submitted', true, 'endsAt', v_round.ends_at, 'serverNow', clock_timestamp());
+end;
+$$;
+
+create or replace function public.quiz_leaderboard(p_round_id uuid default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_round quiz_private.rounds; v_now timestamptz; v_rows jsonb;
+begin
+  if p_round_id is null then
+    select * into v_round from quiz_private.rounds order by created_at desc limit 1;
+  else select * into v_round from quiz_private.rounds where id = p_round_id; end if;
+  v_now := clock_timestamp();
+  if not found then return jsonb_build_object('published', false, 'roundId', null, 'serverNow', v_now); end if;
+  if v_round.ends_at is null or v_now < v_round.ends_at then
+    return jsonb_build_object('published', false, 'roundId', v_round.id, 'endsAt', v_round.ends_at,
+      'joined', (select count(*) from quiz_private.players where round_id = v_round.id), 'serverNow', v_now);
+  end if;
+  select coalesce(jsonb_agg(to_jsonb(ranked) order by ranked.rank, ranked.name), '[]'::jsonb) into v_rows
+  from (
+    select dense_rank() over (order by scored.score desc) as rank, scored.*
+    from (
+      select p.name,
+        (select count(*) from jsonb_array_elements(v_round.questions) q
+         where p.answers->>(q->>'id') = q->>'answer')::integer as score,
+        10 as total,
+        (select count(*) from jsonb_object_keys(p.answers))::integer as answered,
+        p.submitted_at is not null as submitted,
+        least(180, greatest(0, ceil(extract(epoch from
+          (coalesce(p.submitted_at, v_round.ends_at) - v_round.starts_at)))))::integer as seconds
+      from quiz_private.players p where p.round_id = v_round.id
+    ) scored
+  ) ranked;
+  return jsonb_build_object('published', true, 'roundId', v_round.id, 'endsAt', v_round.ends_at,
+    'serverNow', v_now, 'rows', v_rows);
+end;
+$$;
+
+create or replace function public.quiz_my_result(p_member_token uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_round quiz_private.rounds; v_player quiz_private.players;
+begin
+  select * into v_player from quiz_private.players where member_token = p_member_token;
+  if not found then raise exception 'This player was not found.'; end if;
+  select * into v_round from quiz_private.rounds where id = v_player.round_id;
+  if v_round.ends_at is null or clock_timestamp() < v_round.ends_at then
+    raise exception 'Results are published after the shared timer ends.';
+  end if;
+  return jsonb_build_object('name', v_player.name, 'questions', v_round.questions,
+    'answers', v_player.answers, 'serverNow', clock_timestamp());
+end;
+$$;
+
+revoke all on function public.quiz_admin_login(text) from public;
+revoke all on function public.quiz_admin_logout(uuid) from public;
+revoke all on function public.quiz_admin_status(uuid) from public;
+revoke all on function public.quiz_admin_create_round(uuid, jsonb) from public;
+revoke all on function public.quiz_admin_start_round(uuid, uuid) from public;
+revoke all on function public.quiz_get_round(uuid) from public;
+revoke all on function public.quiz_join_round(uuid, text) from public;
+revoke all on function public.quiz_save_answer(uuid, text, integer) from public;
+revoke all on function public.quiz_submit_round(uuid) from public;
+revoke all on function public.quiz_leaderboard(uuid) from public;
+revoke all on function public.quiz_my_result(uuid) from public;
+grant execute on function public.quiz_admin_login(text), public.quiz_admin_logout(uuid),
+  public.quiz_admin_status(uuid), public.quiz_admin_create_round(uuid, jsonb),
+  public.quiz_admin_start_round(uuid, uuid), public.quiz_get_round(uuid),
+  public.quiz_join_round(uuid, text), public.quiz_save_answer(uuid, text, integer),
+  public.quiz_submit_round(uuid), public.quiz_leaderboard(uuid), public.quiz_my_result(uuid)
+  to anon, authenticated;
+
+-- Finally, run this separately with your own private password (do not commit it):
+-- select public.quiz_set_organizer_password('YOUR-PRIVATE-PASSWORD-AT-LEAST-16-CHARACTERS');

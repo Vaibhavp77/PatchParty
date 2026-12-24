@@ -1,0 +1,140 @@
+param([switch]$Serve, [int]$Port)
+$ErrorActionPreference = 'Stop'
+$root = Split-Path $PSScriptRoot -Parent
+if ($Serve) {
+    $server = [Net.HttpListener]::new()
+    $server.Prefixes.Add("http://127.0.0.1:$Port/")
+    $server.Start()
+    try {
+        while ($server.IsListening) {
+            $context = $server.GetContext()
+            $relative = $context.Request.Url.AbsolutePath -replace '^/PatchParty/', ''
+            if ($relative -eq '') { $relative = 'index.html' }
+            $allowed = @('index.html', 'leaderboard.html', 'styles.css', 'shared-api.js', 'shared-quiz.js', 'leaderboard.js', 'supabase-config.js', 'questions.json', 'wwwroot/styles.css', 'wwwroot/favicon.svg')
+            if ($context.Request.Url.AbsolutePath.StartsWith('/PatchParty/') -and $relative -in $allowed) {
+                $file = Join-Path $root ($relative.Replace('/', '\'))
+                $context.Response.ContentType = switch ([IO.Path]::GetExtension($file)) {
+                    '.html' { 'text/html; charset=utf-8' }
+                    '.css' { 'text/css' }
+                    '.js' { 'text/javascript' }
+                    '.json' { 'application/json' }
+                    '.svg' { 'image/svg+xml' }
+                }
+                $bytes = [IO.File]::ReadAllBytes($file)
+                $context.Response.ContentLength64 = $bytes.Length
+                $context.Response.OutputStream.Write($bytes, 0, $bytes.Length)
+            } else { $context.Response.StatusCode = 404 }
+            $context.Response.Close()
+        }
+    } finally { $server.Close() }
+    return
+}
+. (Join-Path $PSScriptRoot 'browser.ps1') -BaseUrl 'unused' -Password 'unused' -LibraryOnly
+$listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+$listener.Start()
+$Port = $listener.LocalEndpoint.Port
+$listener.Stop()
+$hostProcess = $null
+$serverLog = Join-Path $PSScriptRoot ('.server-' + [guid]::NewGuid().ToString('N'))
+try {
+    $hostProcess = Start-Process -FilePath (Get-Process -Id $PID).Path -ArgumentList "-NoProfile -File `"$PSCommandPath`" -Serve -Port $Port" -RedirectStandardOutput "$serverLog.out" -RedirectStandardError "$serverLog.err" -PassThru
+    $base = "http://127.0.0.1:$Port/PatchParty/"
+    for ($i = 0; $i -lt 100; $i++) {
+        try { $null = Invoke-WebRequest $base; break } catch { Start-Sleep -Milliseconds 100 }
+    }
+    $browserProcess = Start-Process -FilePath $chrome -ArgumentList "--headless=new --disable-gpu --no-first-run --no-default-browser-check --disable-extensions --remote-debugging-address=127.0.0.1 --remote-debugging-port=$debugPort --user-data-dir=`"$profile`" about:blank" -PassThru
+    $targets = $null
+    for ($i = 0; $i -lt 100; $i++) {
+        try { $targets = Invoke-RestMethod "http://127.0.0.1:$debugPort/json"; break } catch { Start-Sleep -Milliseconds 150 }
+    }
+    if (-not $targets) { throw 'Browser did not start.' }
+    $target = $targets | Where-Object type -eq 'page' | Select-Object -First 1
+    $script:socket = [Net.WebSockets.ClientWebSocket]::new()
+    $script:socket.ConnectAsync([uri]$target.webSocketDebuggerUrl, [Threading.CancellationToken]::None).GetAwaiter().GetResult()
+    $null = Cdp 'Page.enable'
+    $null = Cdp 'Runtime.enable'
+    $unconfigured = Cdp 'Page.addScriptToEvaluateOnNewDocument' @{ source = "Object.defineProperty(window, 'PATCHPARTY_CONFIG', {get: () => ({}), set: () => {}});" }
+    $null = Cdp 'Emulation.setDeviceMetricsOverride' @{ width = 1440; height = 1150; deviceScaleFactor = 1; mobile = $false }
+    $null = Cdp 'Page.navigate' @{ url = $base }
+    Wait-Js "document.querySelector('#practice-open')?.disabled === false"
+    Browser-Assert (Js "document.querySelector('#site-status').textContent.includes('no shared results are being collected yet')") 'Missing Supabase connection is clearly disclosed'
+    Browser-Assert (Js "document.documentElement.scrollWidth <= innerWidth") 'Desktop landing fits a project-hosted subpath'
+    $null = Js "document.querySelector('#practice-open').click()"
+    Wait-Js "document.querySelectorAll('.answer-option').length === 4"
+    Browser-Assert (Js "document.querySelector('#quiz-mode').textContent.includes('NOT ON THE LEADERBOARD')") 'Practice remains available without a backend'
+    $null = Js "document.querySelector('#quiz-next').click()"
+    Browser-Assert (Js "document.querySelector('#quiz-error').textContent.includes('Pick your best guess')") 'Missing answers show a helpful prompt'
+    for ($i = 0; $i -lt 10; $i++) {
+        $null = Js "document.querySelector('.answer-option input').click(); document.querySelector('#quiz-next').click()"
+    }
+    Wait-Js "!document.querySelector('#quiz-results').hidden"
+    Browser-Assert (Js "document.querySelectorAll('.review-item').length === 10") 'Practice supplies ten answer explanations'
+    $null = Cdp 'Page.removeScriptToEvaluateOnNewDocument' @{ identifier = $unconfigured.identifier }
+    $injection = Get-Content (Join-Path $PSScriptRoot 'shared-fixture.js') -Raw
+    $null = Cdp 'Page.addScriptToEvaluateOnNewDocument' @{ source = $injection }
+    $null = Cdp 'Page.navigate' @{ url = $base }
+    Wait-Js "document.querySelector('#play-open')?.disabled === false"
+    $null = Js "document.querySelector('#play-open').click()"
+    Wait-Js "document.querySelector('#join-dialog').open"
+    $null = Js "document.querySelector('#player-name').value = '<img src=x onerror=alert(1)> Pal'; document.querySelector('#join-form').requestSubmit(document.querySelector('#join-form button[type=submit]'))"
+    Wait-Js "document.querySelector('#round-note').textContent.includes('on the list')"
+    Browser-Assert (Js "localStorage.getItem('patchparty-member:11111111-1111-4111-8111-111111111111') !== null") 'Joining stores the participant resume capability'
+    Browser-Assert (Js "document.querySelectorAll('#round-note img').length === 0") 'Lobby displays names as text'
+    $null = Js "document.querySelector('#organizer-open').click(); document.querySelector('#organizer-password').value = 'browser-only-fixture'; document.querySelector('#organizer-form').requestSubmit(document.querySelector('#organizer-form button[type=submit]'))"
+    Wait-Js "!document.querySelector('#organizer-controls').hidden"
+    $null = Js "document.querySelector('#start-round').click()"
+    Wait-Js "document.querySelector('#quiz-dialog').open"
+    Browser-Assert (Js "document.querySelector('#quiz-timer').textContent.startsWith('2:') || document.querySelector('#quiz-timer').textContent === '3:00'") 'Organizer start opens the shared countdown'
+    $null = Js "document.querySelector('.answer-option input').click()"
+    Browser-Assert (Js "document.querySelector('#quiz-next').disabled && document.querySelector('#answer-options').disabled") 'Navigation waits until the selected answer is saved'
+    Wait-Js "!document.querySelector('#quiz-next').disabled"
+    Browser-Assert (Js "JSON.parse(localStorage.getItem('test-shared-state')).answers.q01 === 0") 'Answer selection reaches shared storage immediately'
+    for ($i = 0; $i -lt 10; $i++) {
+        if ($i -gt 0) {
+            $null = Js "document.querySelector('.answer-option input').click()"
+            Wait-Js "!document.querySelector('#quiz-next').disabled"
+        }
+        $null = Js "document.querySelector('#quiz-next').click()"
+    }
+    Wait-Js "location.pathname.endsWith('leaderboard.html') && document.querySelector('#waiting-message')?.textContent.includes('players in this round')"
+    Browser-Assert (Js "document.querySelector('#board-published').hidden && document.querySelectorAll('#board-rows tr').length === 0") 'Early finish redirects to a locked, separate leaderboard'
+    $null = Js "var s = JSON.parse(localStorage.getItem('test-shared-state')); s.endsAt = new Date(Date.now() - 1000).toISOString(); localStorage.setItem('test-shared-state', JSON.stringify(s))"
+    Wait-Js "!document.querySelector('#board-published').hidden"
+    Browser-Assert (Js "document.querySelectorAll('#board-rows tr').length === 2") 'Shared deadline reveals every returned participant'
+    Browser-Assert (Js "document.querySelector('#board-rows').textContent.includes('<img src=x') && document.querySelectorAll('#board-rows img').length === 0") 'Published display names cannot create HTML'
+    Wait-Js "!document.querySelector('#my-review').hidden"
+    Browser-Assert (Js "document.querySelectorAll('#my-review .review-item').length === 10") 'Participant gets their own post-deadline answer review'
+    $null = Js "window.csvBlob = null; window.URL.createObjectURL = b => { window.csvBlob = b; return 'blob:fixture'; }; HTMLAnchorElement.prototype.click = function(){}; document.querySelector('#download-board').click()"
+    Browser-Assert (Js "(await window.csvBlob.text()).includes(`"'\u003dSpreadsheet Pal`")") 'Leaderboard CSV neutralizes spreadsheet formulas'
+    $null = Cdp 'Emulation.setDeviceMetricsOverride' @{ width = 390; height = 844; deviceScaleFactor = 1; mobile = $true }
+    Browser-Assert (Js "document.documentElement.scrollWidth <= innerWidth") 'Mobile leaderboard has no page overflow'
+    Screenshot 'shared-leaderboard-mobile'
+    $null = Cdp 'Page.navigate' @{ url = $base }
+    Wait-Js "document.querySelector('#edition')?.textContent.includes('COMPLETE')"
+    $null = Js "var s = JSON.parse(localStorage.getItem('test-shared-state')); s.endsAt = new Date(Date.now() + 2500).toISOString(); s.submittedAt = null; localStorage.setItem('test-shared-state', JSON.stringify(s))"
+    $null = Cdp 'Page.reload'
+    Wait-Js "document.querySelector('#play-open')?.textContent.includes('Continue')"
+    $null = Js "document.querySelector('#play-open').click()"
+    Wait-Js "document.querySelector('#quiz-dialog').open"
+    Browser-Assert (Js "document.querySelector('#quiz-dialog').scrollWidth <= document.querySelector('#quiz-dialog').clientWidth") 'Mobile shared quiz fits its dialog'
+    Wait-Js "location.pathname.endsWith('leaderboard.html') && !document.querySelector('#board-published')?.hidden"
+    Browser-Assert $true 'An open quiz automatically redirects to the published leaderboard when time expires'
+    Browser-Assert ($script:browserErrors.Count -eq 0) ('No uncaught JavaScript errors: ' + ($script:browserErrors -join ', '))
+    Write-Host "All $script:browserChecks shared-browser checks passed."
+} catch {
+    if ($script:socket -and $script:socket.State -eq [Net.WebSockets.WebSocketState]::Open) {
+        Write-Host (Js "JSON.stringify({url:location.href,hidden:document.hidden,status:document.querySelector('#board-status')?.textContent,state:localStorage.getItem('test-shared-state'),calls:window.fixtureCalls,now:Date.now(),ready:document.readyState,errors:document.querySelector('#quiz-error')?.textContent})")
+        Write-Host ($script:browserErrors -join "`n")
+    }
+    throw
+} finally {
+    if ($script:socket) {
+        if ($script:socket.State -eq [Net.WebSockets.WebSocketState]::Open) { try { $null = Cdp 'Browser.close' } catch {} }
+        $script:socket.Dispose()
+    }
+    if ($browserProcess -and -not $browserProcess.HasExited) { Stop-Process -Id $browserProcess.Id -ErrorAction SilentlyContinue }
+    if ($hostProcess -and -not $hostProcess.HasExited) { Stop-Process -Id $hostProcess.Id -ErrorAction SilentlyContinue }
+    Start-Sleep -Milliseconds 500
+    if (Test-Path $profile) { Remove-Item -LiteralPath $profile -Recurse -Force -ErrorAction SilentlyContinue }
+    foreach ($file in @("$serverLog.out", "$serverLog.err")) { if (Test-Path $file) { Remove-Item -LiteralPath $file -Force } }
+}

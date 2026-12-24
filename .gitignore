@@ -1,0 +1,15 @@
+bin/
+obj/
+publish/
+/data/*
+!/data/.gitkeep
+*.user
+supabase/.temp/
+supabase/.branches/
+.env
+.env.*
+!.env.example
+/tests/.browser-*/
+/tests/.database-*/
+/tests/.runtime-*/
+/tests/.server-*

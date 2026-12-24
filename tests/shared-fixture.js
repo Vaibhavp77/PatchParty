@@ -1,0 +1,60 @@
+// Browser-only transport fixture, injected by CDP; never loaded by the website.
+(() => {
+  const nativeFetch = window.fetch.bind(window);
+  window.fixtureCalls = [];
+  const id = "11111111-1111-4111-8111-111111111111";
+  Object.defineProperty(window, "PATCHPARTY_CONFIG", {
+    get: () => ({ supabaseUrl: "https://browser-fixture.supabase.co", supabaseKey: "sb_publishable_browser_fixture" }),
+    set: () => {}
+  });
+  window.confirm = () => true;
+  window.fetch = async (input, options) => {
+    if (!String(input).includes("/rest/v1/rpc/")) return nativeFetch(input, options);
+    const name = String(input).split("/").at(-1);
+    window.fixtureCalls.push(name);
+    const args = JSON.parse(options.body);
+    const state = JSON.parse(localStorage.getItem("test-shared-state") || '{"phase":"lobby","answers":{},"joined":false}');
+    const questions = (await (await nativeFetch("./questions.json")).json()).slice(0, 10);
+    const ended = state.endsAt && Date.now() >= Date.parse(state.endsAt);
+    let result;
+    if (name === "quiz_get_round") {
+      result = {
+        round: { id, status: ended ? "ended" : state.phase, joined: state.joined ? 1 : 0, capacity: 27, endsAt: state.endsAt, questions: state.phase === "lobby" ? [] : questions },
+        player: state.joined && args.p_member_token ? { name: state.name, answers: state.answers, submittedAt: state.submittedAt } : null
+      };
+    } else if (name === "quiz_join_round") {
+      state.joined = true;
+      state.name = args.p_name;
+      result = { memberToken: "22222222-2222-4222-8222-222222222222" };
+    } else if (name === "quiz_admin_login") {
+      result = { token: "33333333-3333-4333-8333-333333333333" };
+    } else if (name === "quiz_admin_status") {
+      result = { usedIds: [], previousIds: [], rounds: [] };
+    } else if (name === "quiz_admin_start_round") {
+      state.phase = "active";
+      state.endsAt = new Date(Date.now() + 180000).toISOString();
+      result = { endsAt: state.endsAt };
+    } else if (name === "quiz_save_answer") {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      state.answers[args.p_question_id] = args.p_choice;
+      result = { saved: true };
+    } else if (name === "quiz_submit_round") {
+      state.submittedAt = new Date().toISOString();
+      result = { submitted: true };
+    } else if (name === "quiz_leaderboard") {
+      result = {
+        published: Boolean(ended), roundId: id, endsAt: state.endsAt, joined: 2,
+        ...(ended ? { rows: [
+          { rank: 1, name: state.name, score: 10, total: 10, answered: 10, submitted: true },
+          { rank: 2, name: "=Spreadsheet Pal", score: 2, total: 10, answered: 3, submitted: false }
+        ] } : {})
+      };
+    } else if (name === "quiz_my_result") {
+      result = { questions, answers: state.answers };
+    } else {
+      throw new Error(`Unexpected fixture RPC: ${name}`);
+    }
+    localStorage.setItem("test-shared-state", JSON.stringify(state));
+    return new Response(JSON.stringify({ ...result, serverNow: new Date().toISOString() }), { status: 200 });
+  };
+})();
