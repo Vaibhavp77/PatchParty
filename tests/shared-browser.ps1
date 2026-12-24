@@ -69,6 +69,11 @@ try {
     }
     Wait-Js "!document.querySelector('#quiz-results').hidden"
     Browser-Assert (Js "document.querySelectorAll('.review-item').length === 10") 'Practice supplies ten answer explanations'
+    $null = Js "document.querySelector('#practice-done').click()"
+    $null = Cdp 'Emulation.setDeviceMetricsOverride' @{ width = 390; height = 844; deviceScaleFactor = 1; mobile = $true }
+    Browser-Assert (Js "document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.meme-card')].every(card => card.getBoundingClientRect().right <= innerWidth && [...card.children].every(child => child.scrollWidth <= child.clientWidth && child.getBoundingClientRect().right <= card.getBoundingClientRect().right))") 'Hinglish meme cards wrap without clipping on mobile'
+    Screenshot 'hinglish-memes-mobile'
+    $null = Cdp 'Emulation.setDeviceMetricsOverride' @{ width = 1440; height = 1150; deviceScaleFactor = 1; mobile = $false }
     $null = Cdp 'Page.removeScriptToEvaluateOnNewDocument' @{ identifier = $unconfigured.identifier }
     $injection = Get-Content (Join-Path $PSScriptRoot 'shared-fixture.js') -Raw
     $null = Cdp 'Page.addScriptToEvaluateOnNewDocument' @{ source = $injection }
@@ -123,7 +128,7 @@ try {
     Write-Host "All $script:browserChecks shared-browser checks passed."
 } catch {
     if ($script:socket -and $script:socket.State -eq [Net.WebSockets.WebSocketState]::Open) {
-        Write-Host (Js "JSON.stringify({url:location.href,hidden:document.hidden,status:document.querySelector('#board-status')?.textContent,state:localStorage.getItem('test-shared-state'),calls:window.fixtureCalls,now:Date.now(),ready:document.readyState,errors:document.querySelector('#quiz-error')?.textContent})")
+        Write-Host (Js "JSON.stringify({url:location.href,hidden:document.hidden,status:document.querySelector('#board-status')?.textContent,state:localStorage.getItem('test-shared-state'),calls:window.fixtureCalls,now:Date.now(),ready:document.readyState,errors:document.querySelector('#quiz-error')?.textContent,viewport:innerWidth,pageWidth:document.documentElement.scrollWidth,cards:[...document.querySelectorAll('.meme-card')].map(card => ({width:card.clientWidth,scrollWidth:card.scrollWidth,right:card.getBoundingClientRect().right}))})")
         Write-Host ($script:browserErrors -join "`n")
     }
     throw
