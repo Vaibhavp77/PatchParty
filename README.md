@@ -1,6 +1,6 @@
 # Patch Party
 
-A polished, lighthearted ConfigMgr/MECM team quiz: **360 easy questions**, ten per round, one shared three-minute countdown, and a separate public leaderboard.
+A professional ConfigMgr/MECM team knowledge check: **360 foundational questions**, ten per round, one shared three-minute countdown, and a separate public leaderboard.
 
 The website is static HTML/CSS/JavaScript on **GitHub Pages**. Shared answers and authoritative deadlines use **Supabase Free** PostgreSQL. No Azure subscription, paid workers, Edge Functions, or scheduled jobs are required. Shared play does not work until a Supabase project is connected.
 
@@ -41,7 +41,7 @@ Use an HTTP server such as VS Code Live Server to preview locally. Opening the H
 
 ## Friday playbook
 
-1. Open **Organizer lounge**, sign in, and select **Create a fresh lobby**. It replaces all ten prior questions for everyone, avoiding previously used IDs until the bank is exhausted.
+1. Open **Organizer controls**, sign in, and select **Create a new lobby**. It replaces all ten prior questions for everyone, avoiding previously used IDs until the bank is exhausted.
 2. Share the main page link. Up to 27 people join with unique display names. The page discloses that names and scores will be public.
 3. Once the crew joins, select **Start the 3-minute round**. There is one server deadline; late arrivals receive only the remaining time. A running round cannot be replaced.
 4. Every selected answer saves before navigation is enabled. **Finish my answers** freezes that player's picks and opens the locked leaderboard. Scores do not appear early.

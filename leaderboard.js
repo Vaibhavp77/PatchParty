@@ -14,15 +14,15 @@
     if (!board?.published) {
       $("#board-waiting").hidden = false;
       $("#board-published").hidden = true;
-      $("#waiting-title").textContent = !board?.roundId ? "The next side quest is on its way." : !board.endsAt ? "The crew is gathering." : "The big reveal is coming.";
-      $("#waiting-message").textContent = !board?.roundId ? "Your organizer will open a lobby soon." : !board.endsAt ? `${board.joined} players joined. The organizer hasn't started the shared clock yet.` : `${board.joined} players in this round. Scores stay hidden until the shared timer ends.`;
+      $("#waiting-title").textContent = !board?.roundId ? "No round available" : !board.endsAt ? "Waiting for the round to start" : "Results will be available after the deadline";
+      $("#waiting-message").textContent = !board?.roundId ? "Your organizer will open a lobby soon." : !board.endsAt ? `${board.joined} participants registered. The organizer hasn't started the shared clock yet.` : `${board.joined} participants in this round. Scores stay hidden until the shared timer ends.`;
       updateClock();
       return;
     }
     $("#board-waiting").hidden = true;
     $("#board-published").hidden = false;
-    $("#board-summary").textContent = `${board.rows.length} patch pals · 10 questions · 3 shared minutes · results published after ${new Date(board.endsAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
-    $("#board-rows").innerHTML = board.rows.length ? board.rows.map((row) => `<tr><td><span class="rank-badge ${row.rank === 1 ? "first" : ""}">${row.rank === 1 ? "★" : row.rank}</span></td><th scope="row">${escape(row.name)}</th><td class="score-cell">${row.score} / ${row.total}</td><td>${row.answered} / 10</td><td><span class="finish-badge">${row.submitted ? "Finished" : "Time's up"}</span></td></tr>`).join("") : `<tr><td colspan="5">No players joined this round. A fresh lobby is a fresh start.</td></tr>`;
+    $("#board-summary").textContent = `${board.rows.length} participants · 10 questions · 3 minutes · results published after ${new Date(board.endsAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+    $("#board-rows").innerHTML = board.rows.length ? board.rows.map((row) => `<tr><td><span class="rank-badge ${row.rank === 1 ? "first" : ""}">${row.rank}</span></td><th scope="row">${escape(row.name)}</th><td class="score-cell">${row.score} / ${row.total}</td><td>${row.answered} / 10</td><td><span class="finish-badge">${row.submitted ? "Submitted" : "Time expired"}</span></td></tr>`).join("") : `<tr><td colspan="5">No participants registered for this round.</td></tr>`;
     $("#board-status").textContent = "Scores are calculated on the server from answers saved before the deadline. Equal scores share a rank.";
   }
   function updateClock() {
@@ -64,7 +64,7 @@
       if (/^\s*[=+\-@]/.test(text)) text = "'" + text;
       return `"${text.replaceAll('"', '""')}"`;
     };
-    const rows = [["Rank", "Display name", "Score", "Total", "Answered", "Status"], ...board.rows.map((row) => [row.rank, row.name, row.score, row.total, row.answered, row.submitted ? "Finished" : "Time's up"])];
+    const rows = [["Rank", "Display name", "Score", "Total", "Answered", "Status"], ...board.rows.map((row) => [row.rank, row.name, row.score, row.total, row.answered, row.submitted ? "Submitted" : "Time expired"])];
     const url = URL.createObjectURL(new Blob(["\ufeff" + rows.map((row) => row.map(cell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;

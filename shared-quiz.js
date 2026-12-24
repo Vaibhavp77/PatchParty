@@ -44,7 +44,7 @@
     $("#joined-count").textContent = round?.joined ?? 0;
     $("#crew-progress").setAttribute("aria-valuenow", round?.joined ?? 0);
     $("#crew-fill").style.width = `${(round?.joined ?? 0) / 27 * 100}%`;
-    $("#crew-message").textContent = round ? `${round.joined} patch ${round.joined === 1 ? "pal" : "pals"} ready for a little Friday energy.` : "The organizer will open the next lobby.";
+    $("#crew-message").textContent = round ? `${round.joined} ${round.joined === 1 ? "participant has" : "participants have"} registered for this round.` : "The organizer will open the next lobby.";
     const button = $("#play-open");
     if (!round) {
       button.textContent = "Waiting for the lobby";
@@ -52,21 +52,21 @@
       $("#edition").textContent = "NEXT ROUND COMING SOON";
       return;
     }
-    $("#edition").textContent = round.status === "lobby" ? "THE LOBBY IS OPEN" : round.status === "active" ? "THE ROUND IS LIVE" : "SIDE QUEST COMPLETE";
+    $("#edition").textContent = round.status === "lobby" ? "LOBBY OPEN" : round.status === "active" ? "ROUND IN PROGRESS" : "ROUND COMPLETE";
     if (round.status === "ended") {
       button.textContent = "See everyone's results →";
       button.disabled = false;
-      $("#round-note").textContent = "Time's up. The leaderboard is ready for the whole crew.";
+      $("#round-note").textContent = "The round has ended. Results are available on the leaderboard.";
     } else if (player && round.status === "lobby") {
       button.textContent = "You're in · waiting for start";
       button.disabled = true;
-      $("#round-note").textContent = `You're on the list, ${player.name}. The quiz opens when the organizer starts.`;
+      $("#round-note").textContent = `You're registered, ${player.name}. The quiz opens when the organizer starts.`;
     } else if (player?.submittedAt) {
-      button.textContent = "Waiting for the big reveal →";
+      button.textContent = "View results countdown →";
       button.disabled = false;
       $("#round-note").textContent = "Your answers are final. Everyone's scores reveal together.";
     } else {
-      button.textContent = player ? "Continue my round →" : round.status === "active" ? "Join the live round →" : "Join the crew →";
+      button.textContent = player ? "Continue my round →" : round.status === "active" ? "Join the live round →" : "Join round →";
       button.disabled = !player && round.joined >= round.capacity;
       $("#round-note").textContent = round.status === "active" ? "The clock is shared. Late arrivals only get the remaining time." : "Choose your display name before the organizer starts.";
     }
@@ -85,7 +85,7 @@
         if (quiz && !quiz.practice) {
           quiz = null;
           closeDialog("quiz-dialog");
-          toast("A fresh lobby opened. Join this round to play with the crew.");
+          toast("A new lobby has opened. Register to join this round.");
         }
       }
       round = snapshot.round;
@@ -104,7 +104,7 @@
   function updateClocks() {
     if (round?.status === "active") {
       const seconds = api.remaining(round.endsAt);
-      $("#countdown-label").textContent = `${api.clock(seconds)} until the big reveal`;
+      $("#countdown-label").textContent = `${api.clock(seconds)} remaining in this round`;
       $("#countdown-note").textContent = "The database closes answers at the same deadline for everyone.";
       if (!seconds) {
         round.status = "ended";
@@ -113,7 +113,7 @@
       }
     } else {
       $("#countdown-label").textContent = round?.status === "ended" ? "Scores are ready for everyone" : "Waiting for the organizer";
-      $("#countdown-note").textContent = round?.status === "ended" ? "Open the leaderboard to see the crew's results." : "Join the lobby first. The organizer starts the round.";
+      $("#countdown-note").textContent = round?.status === "ended" ? "Open the leaderboard to view team results." : "Join the lobby first. The organizer starts the round.";
     }
     if (!quiz || $("#quiz-play").hidden) return;
     const seconds = quiz.practice ? Math.max(0, Math.floor((Date.now() - quiz.startedAt) / 1000)) : api.remaining(round.endsAt);
@@ -143,18 +143,18 @@
       closeDialog("join-dialog");
       await refreshRound();
       if (round.status === "active") openQuiz(round.questions, false);
-      toast(stored ? "You're in! Keep this page open for the shared start." : "You're in. Keep this tab open: this browser can't save your resume token.");
+      toast(stored ? "Registration complete. Keep this page open for the shared start." : "Registration complete. Keep this tab open: this browser can't save your resume token.");
     } catch (error) { $("#join-error").textContent = error.message; }
     finally { event.submitter.disabled = false; }
   });
 
   function openQuiz(questions, practice) {
     quiz = { practice, questions, answers: practice ? {} : { ...player.answers }, index: 0, startedAt: Date.now() };
-    $("#quiz-mode").textContent = practice ? "PRACTICE · NOT ON THE LEADERBOARD" : "THE SHARED FRIDAY FIX";
-    $("#timer-caption").textContent = practice ? "no rush" : "shared timer";
+    $("#quiz-mode").textContent = practice ? "PRACTICE · NOT ON THE LEADERBOARD" : "CONFIGMGR KNOWLEDGE CHECK";
+    $("#timer-caption").textContent = practice ? "elapsed" : "shared timer";
     $("#quiz-play").hidden = false;
     $("#quiz-results").hidden = true;
-    $("#quiz-help").textContent = practice ? "Your best guess is welcome here." : "Every selected answer saves before you move on.";
+    $("#quiz-help").textContent = practice ? "Select the best answer for each question." : "Every selected answer saves before you move on.";
     renderQuestion();
     if (!$("#quiz-dialog").open) $("#quiz-dialog").showModal();
     updateClocks();
@@ -194,7 +194,7 @@
       if (player && !quiz.practice) player.answers[q.id] = choice;
       $("#answers-count").textContent = `${Object.keys(quiz.answers).length} of 10 answered`;
       $("#question-dots").children[quiz.index].classList.add("answered");
-      $("#quiz-help").textContent = quiz.practice ? "Your best guess is welcome here." : "Saved to the shared round. Nicely done.";
+      $("#quiz-help").textContent = quiz.practice ? "Select the best answer for each question." : "Your answer has been saved.";
     } catch (error) {
       if (quiz === currentQuiz) {
         renderQuestion();
@@ -210,10 +210,10 @@
   $("#quiz-back").addEventListener("click", () => { if (!saving) { quiz.index = Math.max(0, quiz.index - 1); renderQuestion(); } });
   $("#quiz-next").addEventListener("click", async () => {
     if (saving) return;
-    if (quiz.answers[quiz.questions[quiz.index].id] === undefined) { $("#quiz-error").textContent = "Pick your best guess first. You've got this."; return; }
+    if (quiz.answers[quiz.questions[quiz.index].id] === undefined) { $("#quiz-error").textContent = "Select an answer before continuing."; return; }
     if (quiz.index < quiz.questions.length - 1) { quiz.index++; renderQuestion(); return; }
     const missing = quiz.questions.findIndex((q) => quiz.answers[q.id] === undefined);
-    if (missing !== -1) { quiz.index = missing; renderQuestion(); $("#quiz-error").textContent = "This tiny challenge still needs an answer."; return; }
+    if (missing !== -1) { quiz.index = missing; renderQuestion(); $("#quiz-error").textContent = "Please answer this question before submitting."; return; }
     if (quiz.practice) { showPracticeResults(); return; }
     setSaving(true);
     try { await api.rpc("quiz_submit_round", { p_member_token: token }); goToBoard(); }
@@ -228,11 +228,11 @@
     const score = quiz.questions.filter((q) => quiz.answers[q.id] === q.answer).length;
     $("#quiz-play").hidden = true;
     $("#quiz-results").hidden = false;
-    $("#quiz-results").innerHTML = `<div class="result-hero"><span class="result-star" aria-hidden="true">✦</span><span class="result-score">${score}<small> / 10</small></span><h2>Curiosity looks good on you.</h2><p class="result-status local-only">Practice only. These answers are not part of the shared leaderboard.</p></div><div class="review-heading"><strong>A little wisdom to take with you</strong><span>Tap to explore</span></div>${quiz.questions.map((q) => `<details class="review-item"><summary><span class="review-badge ${quiz.answers[q.id] === q.answer ? "" : "wrong"}">${quiz.answers[q.id] === q.answer ? "✓" : "·"}</span><span>${escape(q.prompt)}</span></summary><p>Correct answer: ${escape(q.options[q.answer])}</p><p>${escape(q.explanation)}</p></details>`).join("")}<div class="results-footer"><button class="button button-purple" id="practice-done">Back to Friday →</button></div>`;
+    $("#quiz-results").innerHTML = `<div class="result-hero"><span class="result-score">${score}<small> / 10</small></span><h2>Practice complete</h2><p class="result-status local-only">Practice only. These answers are not part of the shared leaderboard.</p></div><div class="review-heading"><strong>Answer review</strong><span>Expand for details</span></div>${quiz.questions.map((q) => `<details class="review-item"><summary><span class="review-badge ${quiz.answers[q.id] === q.answer ? "" : "wrong"}">${quiz.answers[q.id] === q.answer ? "✓" : "·"}</span><span>${escape(q.prompt)}</span></summary><p>Correct answer: ${escape(q.options[q.answer])}</p><p>${escape(q.explanation)}</p></details>`).join("")}<div class="results-footer"><button class="button button-purple" id="practice-done">Back to overview →</button></div>`;
     $("#practice-done").addEventListener("click", () => { closeDialog("quiz-dialog"); quiz = null; });
   }
   $("#quiz-close").addEventListener("click", () => {
-    if (saving) { toast("Just finishing that save. One moment."); return; }
+    if (saving) { toast("Please wait while your answer is saved."); return; }
     if (quiz?.practice && !$("#quiz-play").hidden && Object.keys(quiz.answers).length && !confirm("Leave this practice round? Practice answers aren't saved.")) return;
     closeDialog("quiz-dialog");
     quiz = null;
@@ -250,7 +250,7 @@
     return status;
   }
   function paintOrganizer() {
-    $("#organizer-summary").textContent = round ? `${round.joined} of 27 players joined · ${round.status === "lobby" ? "lobby open" : round.status === "active" ? "round running" : "round ended"}` : "Create a lobby so your crew can join.";
+    $("#organizer-summary").textContent = round ? `${round.joined} of 27 participants registered · ${round.status === "lobby" ? "lobby open" : round.status === "active" ? "round running" : "round ended"}` : "Create a lobby for participants to join.";
     $("#new-round").disabled = !bank.length || round?.status === "active";
     $("#start-round").disabled = !round || round.status !== "lobby" || round.joined === 0;
   }
@@ -291,19 +291,19 @@
       await api.rpc("quiz_admin_create_round", { p_admin_token: organizerToken, p_questions: pool.slice(0, 10) });
       await refreshRound();
       paintOrganizer();
-      toast("The new lobby is open for everyone. Gather your crew before starting.");
+      toast("The new lobby is open. Wait for participants to register before starting.");
     } catch (error) { $("#organizer-error").textContent = error.message; }
     finally { paintOrganizer(); }
   });
   $("#start-round").addEventListener("click", async (event) => {
-    if (!confirm(`Start one shared three-minute round now for ${round.joined} joined players? Late arrivals get only the remaining time.`)) return;
+    if (!confirm(`Start one shared three-minute round now for ${round.joined} registered participants? Late arrivals get only the remaining time.`)) return;
     event.currentTarget.disabled = true;
     $("#organizer-error").textContent = "";
     try {
       await api.rpc("quiz_admin_start_round", { p_admin_token: organizerToken, p_round_id: round.id });
       closeDialog("organizer-dialog");
       await refreshRound();
-      toast("The shared clock is running. Good luck, patch pals!");
+      toast("The round has started. All participants share the same deadline.");
     } catch (error) { $("#organizer-error").textContent = error.message; }
     finally { paintOrganizer(); }
   });

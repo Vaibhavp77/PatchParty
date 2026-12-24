@@ -10,7 +10,7 @@ if ($Serve) {
             $context = $server.GetContext()
             $relative = $context.Request.Url.AbsolutePath -replace '^/PatchParty/', ''
             if ($relative -eq '') { $relative = 'index.html' }
-            $allowed = @('index.html', 'leaderboard.html', 'styles.css', 'shared-api.js', 'shared-quiz.js', 'leaderboard.js', 'supabase-config.js', 'questions.json', 'wwwroot/styles.css', 'wwwroot/favicon.svg', 'assets/memes/friday-quiz-480.jpg', 'assets/memes/friday-quiz-960.jpg', 'assets/memes/client-heartbeat-480.jpg', 'assets/memes/client-heartbeat-960.jpg', 'assets/memes/brain-reboot-480.jpg', 'assets/memes/brain-reboot-960.jpg')
+            $allowed = @('index.html', 'leaderboard.html', 'styles.css', 'shared-api.js', 'shared-quiz.js', 'leaderboard.js', 'supabase-config.js', 'questions.json', 'wwwroot/styles.css', 'wwwroot/favicon.svg')
             if ($context.Request.Url.AbsolutePath.StartsWith('/PatchParty/') -and $relative -in $allowed) {
                 $file = Join-Path $root ($relative.Replace('/', '\'))
                 $context.Response.ContentType = switch ([IO.Path]::GetExtension($file)) {
@@ -19,7 +19,6 @@ if ($Serve) {
                     '.js' { 'text/javascript' }
                     '.json' { 'application/json' }
                     '.svg' { 'image/svg+xml' }
-                    '.jpg' { 'image/jpeg' }
                 }
                 $bytes = [IO.File]::ReadAllBytes($file)
                 $context.Response.ContentLength64 = $bytes.Length
@@ -60,14 +59,13 @@ try {
     Wait-Js "document.querySelector('#practice-open')?.disabled === false"
     Browser-Assert (Js "document.querySelector('#site-status').textContent.includes('no shared results are being collected yet')") 'Missing Supabase connection is clearly disclosed'
     Browser-Assert (Js "document.documentElement.scrollWidth <= innerWidth") 'Desktop landing fits a project-hosted subpath'
-    $null = Js "document.querySelector('.meme-corner').scrollIntoView()"
-    Wait-Js "[...document.querySelectorAll('.meme-picture img')].length === 3 && [...document.querySelectorAll('.meme-picture img')].every(image => image.complete && image.naturalWidth > 0)"
-    Browser-Assert (Js "[...document.querySelectorAll('.meme-picture img')].every(image => Math.abs(image.width / image.height - image.naturalWidth / image.naturalHeight) < 0.02) && new Set([...document.querySelectorAll('.meme-card')].map(card => card.offsetTop)).size === 1") 'All picture memes load uncropped in the existing desktop row'
+    Browser-Assert (Js "document.querySelectorAll('[class*=meme], .puzzle-art').length === 0 && !performance.getEntriesByType('resource').some(resource => resource.name.includes('/memes/'))") 'Professional overview contains no memes or cartoon assets'
+    Screenshot 'professional-desktop'
     $null = Js "document.querySelector('#practice-open').click()"
     Wait-Js "document.querySelectorAll('.answer-option').length === 4"
     Browser-Assert (Js "document.querySelector('#quiz-mode').textContent.includes('NOT ON THE LEADERBOARD')") 'Practice remains available without a backend'
     $null = Js "document.querySelector('#quiz-next').click()"
-    Browser-Assert (Js "document.querySelector('#quiz-error').textContent.includes('Pick your best guess')") 'Missing answers show a helpful prompt'
+    Browser-Assert (Js "document.querySelector('#quiz-error').textContent.includes('Select an answer')") 'Missing answers show a helpful prompt'
     for ($i = 0; $i -lt 10; $i++) {
         $null = Js "document.querySelector('.answer-option input').click(); document.querySelector('#quiz-next').click()"
     }
@@ -75,11 +73,10 @@ try {
     Browser-Assert (Js "document.querySelectorAll('.review-item').length === 10") 'Practice supplies ten answer explanations'
     $null = Js "document.querySelector('#practice-done').click()"
     $null = Cdp 'Emulation.setDeviceMetricsOverride' @{ width = 390; height = 844; deviceScaleFactor = 1; mobile = $true }
-    $null = Js "document.querySelector('.meme-corner').scrollIntoView()"
-    Browser-Assert (Js "document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.meme-card')].every(card => card.getBoundingClientRect().right <= innerWidth && [...card.children].every(child => child.scrollWidth <= child.clientWidth && child.getBoundingClientRect().right <= card.getBoundingClientRect().right))") 'Hinglish meme cards wrap without clipping on mobile'
-    Screenshot 'hinglish-memes-mobile'
-    $fullSize = Js "document.querySelector('.meme-picture').href"
-    Browser-Assert ((Invoke-WebRequest $fullSize).Headers['Content-Type'] -match 'image/jpeg') 'Meme cards link to a working full-size picture'
+    Browser-Assert (Js "document.documentElement.scrollWidth <= innerWidth") 'Professional mobile overview has no horizontal overflow'
+    Screenshot 'professional-mobile'
+    $null = Cdp 'Emulation.setDeviceMetricsOverride' @{ width = 320; height = 750; deviceScaleFactor = 1; mobile = $true }
+    Browser-Assert (Js "document.documentElement.scrollWidth <= innerWidth && document.querySelector('.round-summary').scrollWidth <= document.querySelector('.round-summary').clientWidth") 'Session details fit a narrow mobile viewport'
     $null = Cdp 'Emulation.setDeviceMetricsOverride' @{ width = 1440; height = 1150; deviceScaleFactor = 1; mobile = $false }
     $null = Cdp 'Page.removeScriptToEvaluateOnNewDocument' @{ identifier = $unconfigured.identifier }
     $injection = Get-Content (Join-Path $PSScriptRoot 'shared-fixture.js') -Raw
@@ -89,7 +86,7 @@ try {
     $null = Js "document.querySelector('#play-open').click()"
     Wait-Js "document.querySelector('#join-dialog').open"
     $null = Js "document.querySelector('#player-name').value = '<img src=x onerror=alert(1)> Pal'; document.querySelector('#join-form').requestSubmit(document.querySelector('#join-form button[type=submit]'))"
-    Wait-Js "document.querySelector('#round-note').textContent.includes('on the list')"
+    Wait-Js "document.querySelector('#round-note').textContent.includes('registered')"
     Browser-Assert (Js "localStorage.getItem('patchparty-member:11111111-1111-4111-8111-111111111111') !== null") 'Joining stores the participant resume capability'
     Browser-Assert (Js "document.querySelectorAll('#round-note img').length === 0") 'Lobby displays names as text'
     $null = Js "document.querySelector('#organizer-open').click(); document.querySelector('#organizer-password').value = 'browser-only-fixture'; document.querySelector('#organizer-form').requestSubmit(document.querySelector('#organizer-form button[type=submit]'))"
@@ -108,11 +105,12 @@ try {
         }
         $null = Js "document.querySelector('#quiz-next').click()"
     }
-    Wait-Js "location.pathname.endsWith('leaderboard.html') && document.querySelector('#waiting-message')?.textContent.includes('players in this round')"
+    Wait-Js "location.pathname.endsWith('leaderboard.html') && document.querySelector('#waiting-message')?.textContent.includes('participants in this round')"
     Browser-Assert (Js "document.querySelector('#board-published').hidden && document.querySelectorAll('#board-rows tr').length === 0") 'Early finish redirects to a locked, separate leaderboard'
     $null = Js "var s = JSON.parse(localStorage.getItem('test-shared-state')); s.endsAt = new Date(Date.now() - 1000).toISOString(); localStorage.setItem('test-shared-state', JSON.stringify(s))"
     Wait-Js "!document.querySelector('#board-published').hidden"
     Browser-Assert (Js "document.querySelectorAll('#board-rows tr').length === 2") 'Shared deadline reveals every returned participant'
+    Browser-Assert (Js "document.querySelectorAll('[class*=meme]').length === 0") 'Published leaderboard contains no meme content'
     Browser-Assert (Js "document.querySelector('#board-rows').textContent.includes('<img src=x') && document.querySelectorAll('#board-rows img').length === 0") 'Published display names cannot create HTML'
     Wait-Js "!document.querySelector('#my-review').hidden"
     Browser-Assert (Js "document.querySelectorAll('#my-review .review-item').length === 10") 'Participant gets their own post-deadline answer review'
@@ -135,7 +133,7 @@ try {
     Write-Host "All $script:browserChecks shared-browser checks passed."
 } catch {
     if ($script:socket -and $script:socket.State -eq [Net.WebSockets.WebSocketState]::Open) {
-        Write-Host (Js "JSON.stringify({url:location.href,hidden:document.hidden,status:document.querySelector('#board-status')?.textContent,state:localStorage.getItem('test-shared-state'),calls:window.fixtureCalls,now:Date.now(),ready:document.readyState,errors:document.querySelector('#quiz-error')?.textContent,viewport:innerWidth,pageWidth:document.documentElement.scrollWidth,cards:[...document.querySelectorAll('.meme-card')].map(card => ({width:card.clientWidth,scrollWidth:card.scrollWidth,right:card.getBoundingClientRect().right}))})")
+        Write-Host (Js "JSON.stringify({url:location.href,hidden:document.hidden,status:document.querySelector('#board-status')?.textContent,state:localStorage.getItem('test-shared-state'),calls:window.fixtureCalls,now:Date.now(),ready:document.readyState,errors:document.querySelector('#quiz-error')?.textContent,viewport:innerWidth,pageWidth:document.documentElement.scrollWidth})")
         Write-Host ($script:browserErrors -join "`n")
     }
     throw
