@@ -9,6 +9,7 @@
   let board;
   let busy = false;
   let reviewLoaded = false;
+  let celebrated = false;
 
   function render() {
     if (!board?.published) {
@@ -24,6 +25,10 @@
     $("#board-summary").textContent = `${board.rows.length} participants · 10 questions · 3 minutes · results published after ${new Date(board.endsAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
     $("#board-rows").innerHTML = board.rows.length ? board.rows.map((row) => `<tr><td><span class="rank-badge ${row.rank === 1 ? "first" : ""}">${row.rank}</span></td><th scope="row">${escape(row.name)}</th><td class="score-cell">${row.score} / ${row.total}</td><td>${row.answered} / 10</td><td><span class="finish-badge">${row.submitted ? "Submitted" : "Time expired"}</span></td></tr>`).join("") : `<tr><td colspan="5">No participants registered for this round.</td></tr>`;
     $("#board-status").textContent = "Scores are calculated on the server from answers saved before the deadline. Equal scores share a rank.";
+    if (!celebrated && board.rows.length) {
+      celebrated = true;
+      window.PatchPartyCelebrate?.();
+    }
   }
   function updateClock() {
     $("#board-countdown").textContent = board?.endsAt ? api.clock(api.remaining(board.endsAt)) : "Soon";

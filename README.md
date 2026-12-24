@@ -1,6 +1,6 @@
 # Patch Party
 
-A professional ConfigMgr/MECM team knowledge check: **360 foundational questions**, ten per round, one shared three-minute countdown, and a separate public leaderboard.
+A lively ConfigMgr/MECM team quiz: **360 easy questions**, ten per round, one shared three-minute countdown, and a separate team leaderboard. Colorful visuals and brief celebrations keep it light, without memes or external image dependencies. Celebrations respect reduced-motion preferences.
 
 The website is static HTML/CSS/JavaScript on **GitHub Pages**. Shared answers and authoritative deadlines use **Supabase Free** PostgreSQL. No Azure subscription, paid workers, Edge Functions, or scheduled jobs are required. Shared play does not work until a Supabase project is connected.
 

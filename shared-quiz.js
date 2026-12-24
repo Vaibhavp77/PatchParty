@@ -44,7 +44,7 @@
     $("#joined-count").textContent = round?.joined ?? 0;
     $("#crew-progress").setAttribute("aria-valuenow", round?.joined ?? 0);
     $("#crew-fill").style.width = `${(round?.joined ?? 0) / 27 * 100}%`;
-    $("#crew-message").textContent = round ? `${round.joined} ${round.joined === 1 ? "participant has" : "participants have"} registered for this round.` : "The organizer will open the next lobby.";
+    $("#crew-message").textContent = round ? `${round.joined} ${round.joined === 1 ? "teammate" : "teammates"} ready to give Friday a little upgrade.` : "The organizer will open the next lobby. Your team break is on its way.";
     const button = $("#play-open");
     if (!round) {
       button.textContent = "Waiting for the lobby";
@@ -56,7 +56,7 @@
     if (round.status === "ended") {
       button.textContent = "See everyone's results →";
       button.disabled = false;
-      $("#round-note").textContent = "The round has ended. Results are available on the leaderboard.";
+      $("#round-note").textContent = "That's a wrap! Your team's results are waiting on the leaderboard.";
     } else if (player && round.status === "lobby") {
       button.textContent = "You're in · waiting for start";
       button.disabled = true;
@@ -194,7 +194,7 @@
       if (player && !quiz.practice) player.answers[q.id] = choice;
       $("#answers-count").textContent = `${Object.keys(quiz.answers).length} of 10 answered`;
       $("#question-dots").children[quiz.index].classList.add("answered");
-      $("#quiz-help").textContent = quiz.practice ? "Select the best answer for each question." : "Your answer has been saved.";
+      $("#quiz-help").textContent = quiz.practice ? "Nice pick. Keep that momentum going." : "Saved! One less question between you and Friday glory.";
     } catch (error) {
       if (quiz === currentQuiz) {
         renderQuestion();
@@ -228,7 +228,9 @@
     const score = quiz.questions.filter((q) => quiz.answers[q.id] === q.answer).length;
     $("#quiz-play").hidden = true;
     $("#quiz-results").hidden = false;
-    $("#quiz-results").innerHTML = `<div class="result-hero"><span class="result-score">${score}<small> / 10</small></span><h2>Practice complete</h2><p class="result-status local-only">Practice only. These answers are not part of the shared leaderboard.</p></div><div class="review-heading"><strong>Answer review</strong><span>Expand for details</span></div>${quiz.questions.map((q) => `<details class="review-item"><summary><span class="review-badge ${quiz.answers[q.id] === q.answer ? "" : "wrong"}">${quiz.answers[q.id] === q.answer ? "✓" : "·"}</span><span>${escape(q.prompt)}</span></summary><p>Correct answer: ${escape(q.options[q.answer])}</p><p>${escape(q.explanation)}</p></details>`).join("")}<div class="results-footer"><button class="button button-purple" id="practice-done">Back to overview →</button></div>`;
+    const cheer = score >= 8 ? "Console confidence: unlocked." : score >= 5 ? "Solid effort. Fresh knowledge acquired." : "A little wiser. A lot more ready.";
+    $("#quiz-results").innerHTML = `<div class="result-hero"><span class="result-star" aria-hidden="true">✦</span><span class="result-score">${score}<small> / 10</small></span><h2>${cheer}</h2><p class="result-status local-only">Practice only. These answers are not part of the shared leaderboard.</p></div><div class="review-heading"><strong>Your little learning upgrades</strong><span>Expand for details</span></div>${quiz.questions.map((q) => `<details class="review-item"><summary><span class="review-badge ${quiz.answers[q.id] === q.answer ? "" : "wrong"}">${quiz.answers[q.id] === q.answer ? "✓" : "·"}</span><span>${escape(q.prompt)}</span></summary><p>Correct answer: ${escape(q.options[q.answer])}</p><p>${escape(q.explanation)}</p></details>`).join("")}<div class="results-footer"><button class="button button-purple" id="practice-done">Back to the party →</button></div>`;
+    window.PatchPartyCelebrate?.($("#quiz-dialog"));
     $("#practice-done").addEventListener("click", () => { closeDialog("quiz-dialog"); quiz = null; });
   }
   $("#quiz-close").addEventListener("click", () => {
@@ -303,7 +305,7 @@
       await api.rpc("quiz_admin_start_round", { p_admin_token: organizerToken, p_round_id: round.id });
       closeDialog("organizer-dialog");
       await refreshRound();
-      toast("The round has started. All participants share the same deadline.");
+      toast("The clock is running. You've got this, team!");
     } catch (error) { $("#organizer-error").textContent = error.message; }
     finally { paintOrganizer(); }
   });

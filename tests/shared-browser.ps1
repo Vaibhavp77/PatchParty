@@ -10,7 +10,7 @@ if ($Serve) {
             $context = $server.GetContext()
             $relative = $context.Request.Url.AbsolutePath -replace '^/PatchParty/', ''
             if ($relative -eq '') { $relative = 'index.html' }
-            $allowed = @('index.html', 'leaderboard.html', 'styles.css', 'shared-api.js', 'shared-quiz.js', 'leaderboard.js', 'supabase-config.js', 'questions.json', 'wwwroot/styles.css', 'wwwroot/favicon.svg')
+            $allowed = @('index.html', 'leaderboard.html', 'styles.css', 'shared-api.js', 'shared-quiz.js', 'leaderboard.js', 'celebration.js', 'supabase-config.js', 'questions.json', 'wwwroot/styles.css', 'wwwroot/favicon.svg')
             if ($context.Request.Url.AbsolutePath.StartsWith('/PatchParty/') -and $relative -in $allowed) {
                 $file = Join-Path $root ($relative.Replace('/', '\'))
                 $context.Response.ContentType = switch ([IO.Path]::GetExtension($file)) {
@@ -53,14 +53,15 @@ try {
     $script:socket.ConnectAsync([uri]$target.webSocketDebuggerUrl, [Threading.CancellationToken]::None).GetAwaiter().GetResult()
     $null = Cdp 'Page.enable'
     $null = Cdp 'Runtime.enable'
+    $null = Cdp 'Emulation.setEmulatedMedia' @{ features = @(@{ name = 'prefers-reduced-motion'; value = 'no-preference' }) }
     $unconfigured = Cdp 'Page.addScriptToEvaluateOnNewDocument' @{ source = "Object.defineProperty(window, 'PATCHPARTY_CONFIG', {get: () => ({}), set: () => {}});" }
     $null = Cdp 'Emulation.setDeviceMetricsOverride' @{ width = 1440; height = 1150; deviceScaleFactor = 1; mobile = $false }
     $null = Cdp 'Page.navigate' @{ url = $base }
     Wait-Js "document.querySelector('#practice-open')?.disabled === false"
     Browser-Assert (Js "document.querySelector('#site-status').textContent.includes('no shared results are being collected yet')") 'Missing Supabase connection is clearly disclosed'
     Browser-Assert (Js "document.documentElement.scrollWidth <= innerWidth") 'Desktop landing fits a project-hosted subpath'
-    Browser-Assert (Js "document.querySelectorAll('[class*=meme], .puzzle-art').length === 0 && !performance.getEntriesByType('resource').some(resource => resource.name.includes('/memes/'))") 'Professional overview contains no memes or cartoon assets'
-    Screenshot 'professional-desktop'
+    Browser-Assert (Js "document.querySelectorAll('[class*=meme], .puzzle-art').length === 0 && !performance.getEntriesByType('resource').some(resource => resource.name.includes('/memes/'))") 'Playful overview stays free of memes and external images'
+    Screenshot 'friday-energy-desktop'
     $null = Js "document.querySelector('#practice-open').click()"
     Wait-Js "document.querySelectorAll('.answer-option').length === 4"
     Browser-Assert (Js "document.querySelector('#quiz-mode').textContent.includes('NOT ON THE LEADERBOARD')") 'Practice remains available without a backend'
@@ -70,11 +71,16 @@ try {
         $null = Js "document.querySelector('.answer-option input').click(); document.querySelector('#quiz-next').click()"
     }
     Wait-Js "!document.querySelector('#quiz-results').hidden"
+    Browser-Assert (Js "document.querySelector('#quiz-dialog > .celebration-burst')?.getAttribute('aria-hidden') === 'true' && getComputedStyle(document.querySelector('.celebration-burst')).pointerEvents === 'none'") 'Practice celebration is visible in the modal without blocking controls'
     Browser-Assert (Js "document.querySelectorAll('.review-item').length === 10") 'Practice supplies ten answer explanations'
+    Wait-Js "document.querySelector('.celebration-burst') === null"
+    $null = Cdp 'Emulation.setEmulatedMedia' @{ features = @(@{ name = 'prefers-reduced-motion'; value = 'reduce' }) }
+    Browser-Assert (Js "window.PatchPartyCelebrate(); document.querySelector('.celebration-burst') === null") 'Reduced-motion preference suppresses confetti'
+    $null = Cdp 'Emulation.setEmulatedMedia' @{ features = @(@{ name = 'prefers-reduced-motion'; value = 'no-preference' }) }
     $null = Js "document.querySelector('#practice-done').click()"
     $null = Cdp 'Emulation.setDeviceMetricsOverride' @{ width = 390; height = 844; deviceScaleFactor = 1; mobile = $true }
-    Browser-Assert (Js "document.documentElement.scrollWidth <= innerWidth") 'Professional mobile overview has no horizontal overflow'
-    Screenshot 'professional-mobile'
+    Browser-Assert (Js "document.documentElement.scrollWidth <= innerWidth") 'Playful mobile overview has no horizontal overflow'
+    Screenshot 'friday-energy-mobile'
     $null = Cdp 'Emulation.setDeviceMetricsOverride' @{ width = 320; height = 750; deviceScaleFactor = 1; mobile = $true }
     Browser-Assert (Js "document.documentElement.scrollWidth <= innerWidth && document.querySelector('.round-summary').scrollWidth <= document.querySelector('.round-summary').clientWidth") 'Session details fit a narrow mobile viewport'
     $null = Cdp 'Emulation.setDeviceMetricsOverride' @{ width = 1440; height = 1150; deviceScaleFactor = 1; mobile = $false }
@@ -107,9 +113,11 @@ try {
     }
     Wait-Js "location.pathname.endsWith('leaderboard.html') && document.querySelector('#waiting-message')?.textContent.includes('participants in this round')"
     Browser-Assert (Js "document.querySelector('#board-published').hidden && document.querySelectorAll('#board-rows tr').length === 0") 'Early finish redirects to a locked, separate leaderboard'
+    Browser-Assert (Js "document.querySelector('.celebration-burst') === null") 'Leaderboard does not celebrate or disclose results before the deadline'
     $null = Js "var s = JSON.parse(localStorage.getItem('test-shared-state')); s.endsAt = new Date(Date.now() - 1000).toISOString(); localStorage.setItem('test-shared-state', JSON.stringify(s))"
     Wait-Js "!document.querySelector('#board-published').hidden"
     Browser-Assert (Js "document.querySelectorAll('#board-rows tr').length === 2") 'Shared deadline reveals every returned participant'
+    Browser-Assert (Js "document.querySelector('.celebration-burst') !== null") 'Published team results trigger a brief celebration'
     Browser-Assert (Js "document.querySelectorAll('[class*=meme]').length === 0") 'Published leaderboard contains no meme content'
     Browser-Assert (Js "document.querySelector('#board-rows').textContent.includes('<img src=x') && document.querySelectorAll('#board-rows img').length === 0") 'Published display names cannot create HTML'
     Wait-Js "!document.querySelector('#my-review').hidden"
