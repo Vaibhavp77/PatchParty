@@ -6,6 +6,8 @@
   <title>The Friday leaderboard — Patch Party</title>
   <link rel="icon" href="./wwwroot/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="./styles.css?v=name-only-1">
   <link rel="stylesheet" href="./leaderboard-medals.css?v=medals-1">
+  <link rel="stylesheet" href="./party-lounge.css?v=team-chaos-1">
+  <script src="./party-lounge.js?v=team-chaos-1" defer></script>
   <script src="./supabase-config.js" defer></script><script src="./shared-api.js" defer></script><script src="./celebration.js" defer></script><script src="./leaderboard.js?v=question-timer-1" defer></script>
 </head>
 <body>
@@ -26,6 +28,7 @@
       <div class="board-table-wrap"><table class="board-table"><caption class="sr-only">Organizer-only results ranked by score, then fastest submission</caption><thead><tr><th scope="col">Rank</th><th scope="col">Teammate</th><th scope="col">Score</th><th scope="col">Time taken</th><th scope="col">Answered</th><th scope="col">Status</th></tr></thead><tbody id="board-rows"></tbody></table></div>
       <section id="my-review" class="my-review" hidden><h2>A few things to take into Monday</h2><p>Only this browser's saved participant can load their answer review.</p><div id="my-review-items"></div></section>
     </section>
+    <section class="party-lounge" data-party-lounge aria-label="Team comedy lounge"></section>
     <p class="static-notice" id="board-status" role="status">Organizer authentication is required. Participant tokens and individual answer records are not listed.</p>
   </main>
   <footer class="wrap site-footer"><span>For the humans behind the deployments.</span><span>Same team. More Friday. ✦</span></footer>

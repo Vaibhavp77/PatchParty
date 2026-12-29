@@ -10,7 +10,7 @@ if ($Serve) {
             $context = $server.GetContext()
             $relative = $context.Request.Url.AbsolutePath -replace '^/PatchParty/', ''
             if ($relative -eq '') { $relative = 'index.html' }
-            $allowed = @('index.html', 'leaderboard.html', 'finish.html', 'styles.css', 'finish.css', 'leaderboard-medals.css', 'shared-api.js', 'shared-quiz.js', 'leaderboard.js', 'finish.js', 'celebration.js', 'supabase-config.js', 'questions.json', 'wwwroot/styles.css', 'wwwroot/favicon.svg', 'assets/thank-you/thank-you-dog.jpg')
+            $allowed = @('index.html', 'leaderboard.html', 'finish.html', 'styles.css', 'finish.css', 'leaderboard-medals.css', 'party-lounge.css', 'party-lounge.js', 'shared-api.js', 'shared-quiz.js', 'leaderboard.js', 'finish.js', 'celebration.js', 'supabase-config.js', 'questions.json', 'wwwroot/styles.css', 'wwwroot/favicon.svg', 'assets/thank-you/thank-you-dog.jpg')
             if ($context.Request.Url.AbsolutePath.StartsWith('/PatchParty/') -and $relative -in $allowed) {
                 $file = Join-Path $root ($relative.Replace('/', '\'))
                 $context.Response.ContentType = switch ([IO.Path]::GetExtension($file)) {
@@ -62,8 +62,31 @@ try {
     Browser-Assert (Js "document.querySelector('#site-status').textContent.includes('no shared results are being collected yet')") 'Missing Supabase connection is clearly disclosed'
     Browser-Assert (Js "document.documentElement.scrollWidth <= innerWidth") 'Desktop landing fits a project-hosted subpath'
     Browser-Assert (Js "document.querySelector('#bank-count').textContent === '480' && document.querySelectorAll('.topic-tags > span').length === 15") 'Expanded bank and all 15 topic areas are visible'
-    Browser-Assert (Js "document.querySelectorAll('[class*=meme], .puzzle-art').length === 0 && !performance.getEntriesByType('resource').some(resource => resource.name.includes('/memes/'))") 'Playful overview stays free of memes and external images'
+    Browser-Assert (Js "document.querySelector('.party-meme') !== null && !performance.getEntriesByType('resource').some(resource => resource.name.includes('/memes/'))") 'Original text meme cards use local artwork rather than external meme services'
     Screenshot 'friday-energy-desktop'
+    Browser-Assert (Js "document.querySelectorAll('.party-name').length === 26 && document.querySelectorAll('.party-name-manager').length === 2 && document.querySelector('.party-cast-note').textContent.includes('not the registered-player list')") 'All 26 named cast members appear, with two managers, without pretending they have registered'
+    $null = Js "[...document.querySelectorAll('.party-name')].find(e => e.textContent === 'Vaibhav').click()"
+    Browser-Assert (Js "document.querySelector('#party-person').textContent === 'Vaibhav' && document.querySelector('#party-crew-joke').textContent.includes('Vaibhav')") 'Selecting a teammate supplies their personalized joke'
+    $null = Js "document.querySelector('#party-next').click()"
+    Browser-Assert (Js "document.querySelector('#party-person').textContent !== 'Vaibhav'") 'Next teammate changes the comedy spotlight'
+    Browser-Assert (Js "document.querySelector('#party-console').open && document.querySelector('#party-keyur-joke').textContent.length > 10 && document.querySelector('#party-sudheendra-joke').textContent.length > 10") 'Desktop floating terminal shows independent Keyur and Sudheendra jokes'
+    $null = Js "window.oldManagerLines = [document.querySelector('#party-keyur-joke').textContent, document.querySelector('#party-sudheendra-joke').textContent]; document.querySelector('#party-manager-next').click()"
+    Browser-Assert (Js "document.querySelector('#party-keyur-joke').textContent !== window.oldManagerLines[0] && document.querySelector('#party-sudheendra-joke').textContent !== window.oldManagerLines[1]") 'Running more nonsense refreshes both managers without a network request'
+    $null = Js "document.querySelector('#party-console summary').click()"
+    Browser-Assert (Js "!document.querySelector('#party-console').open") 'The floating comedy terminal can be minimized'
+    $null = Js "window.memeLanguages = new Set(); for (let i=0;i<8;i++){document.querySelector('#party-meme-next').click(); window.memeLanguages.add(document.querySelector('#party-meme-punch').lang)}"
+    Browser-Assert (Js "['en','hi','hi-Latn'].every(lang => window.memeLanguages.has(lang))") 'Meme controls cycle through English, Hindi and Hinglish'
+    $null = Js "for (let i=0;i<8 && document.querySelector('#party-meme-punch').lang !== 'hi';i++) document.querySelector('#party-meme-next').click()"
+    Screenshot 'team-hindi-meme'
+    $null = Js "document.querySelector('#party-pause').click(); document.querySelector('#party-chai').click()"
+    Browser-Assert (Js "document.querySelector('#party-pause').getAttribute('aria-pressed') === 'true' && getComputedStyle(document.querySelector('.party-status-dot')).animationPlayState === 'paused' && document.querySelector('#party-chai-status').textContent.includes('Virtual chai #1') && !document.querySelector('.celebration-burst')") 'Pausing stops the new motion while virtual chai stays interactive without confetti'
+    $null = Cdp 'Page.reload'
+    Wait-Js "document.querySelector('#practice-open')?.disabled === false"
+    Browser-Assert (Js "document.querySelector('#party-pause').getAttribute('aria-pressed') === 'true' && !document.querySelector('#party-console').open") 'Pause and minimize preferences survive a page reload'
+    $null = Js "document.querySelector('#party-pause').click()"
+    $null = Js "window.autoplayManagerLine=document.querySelector('#party-keyur-joke').textContent; document.activeElement?.blur()"
+    Wait-Js "document.querySelector('#party-keyur-joke').textContent !== window.autoplayManagerLine" 12
+    Browser-Assert (Js "document.querySelector('#party-keyur-joke').textContent !== window.autoplayManagerLine") 'Manager jokes rotate automatically while the page is idle'
     $null = Js "document.querySelector('#practice-open').click()"
     Wait-Js "document.querySelectorAll('.answer-option').length === 4"
     Browser-Assert (Js "document.querySelector('#quiz-mode').textContent.includes('NOT ON THE LEADERBOARD')") 'Practice remains available without a backend'
@@ -108,6 +131,7 @@ try {
     Browser-Assert (Js "document.querySelector('#email-results').disabled && JSON.parse(localStorage.getItem('test-shared-state')).emailRecipient === 'manager@example.com' && !window.fixtureCalls.includes('quiz_admin_set_email')") 'Opening organizer controls preserves the saved recipient without changing it or claiming email was sent'
     $null = Js "document.querySelector('#start-round').click()"
     Wait-Js "document.querySelector('#quiz-dialog').open"
+    Browser-Assert (Js "getComputedStyle(document.querySelector('#party-console')).display === 'none'") 'Floating jokes stay out of quiz dialogs and cannot cover answers or the timer'
     Browser-Assert (Js "/^0:1[0-5]$/.test(document.querySelector('#quiz-timer').textContent) && document.querySelector('#timer-caption').textContent === 'this question'") 'Organizer start opens a 15-second question countdown instead of a three-minute timer'
     Browser-Assert (Js "document.querySelector('#quiz-back').hidden && [...document.querySelectorAll('.question-dot')].every(e => e.disabled)") 'Live questions cannot be revisited or skipped through navigation dots'
     $null = Js "sessionStorage.removeItem('patchparty-organizer')"
@@ -127,6 +151,7 @@ try {
         }
     }
     Wait-Js "location.pathname.endsWith('finish.html') && document.querySelector('#finish-countdown')?.textContent.includes(':')"
+    Browser-Assert (Js "document.querySelector('#party-crew-joke')?.textContent.length > 10 && document.querySelector('#party-sudheendra-joke')?.textContent.length > 10") 'The waiting page has the same interactive team lounge and manager terminal'
     Browser-Assert (Js "!document.querySelector('#finish-waiting').hidden && document.querySelector('#finish-thanks').hidden && document.querySelector('#thank-you-image').getAttribute('src') === null && document.querySelectorAll('#board-rows, #answer-options').length === 0") 'Playful waiting screen keeps scores, review, and the thank-you image hidden'
     Browser-Assert (Js "document.querySelector('.celebration-burst') === null") 'No celebration happens before the shared deadline'
     $null = Js "window.firstThought = document.querySelector('#finish-banter').textContent; document.querySelector('#finish-next-thought').click()"
@@ -161,6 +186,7 @@ try {
     $null = Cdp 'Emulation.setEmulatedMedia' @{ features = @(@{ name = 'prefers-reduced-motion'; value = 'reduce' }) }
     $null = Js "document.querySelector('#finish-encore').click()"
     Browser-Assert (Js "document.querySelector('.celebration-burst') === null && getComputedStyle(document.querySelector('.sticker-legend')).animationName === 'none' && document.querySelector('#finish-encore-note').textContent.includes('stays chill')") 'Reduced motion keeps stickers and encore still without removing the fun'
+    Browser-Assert (Js "document.querySelector('#party-pause').disabled && getComputedStyle(document.querySelector('.party-status-dot')).animationName === 'none'") 'Reduced motion also disables comedy autoplay and animated indicators'
     $null = Cdp 'Emulation.setDeviceMetricsOverride' @{ width = 320; height = 750; deviceScaleFactor = 1; mobile = $true }
     Browser-Assert (Js "document.documentElement.scrollWidth <= innerWidth && document.querySelector('#finish-encore').getBoundingClientRect().width <= innerWidth") 'Thank-you stickers, badges, and encore fit a narrow mobile screen'
     Browser-Assert (Js "document.querySelector('.thanks-speech').getBoundingClientRect().top >= document.querySelector('.thank-you-picture figcaption').getBoundingClientRect().bottom") 'Mobile speech sticker stays clear of the picture caption'
@@ -181,7 +207,7 @@ try {
     Browser-Assert (Js "document.querySelectorAll('#board-rows tr').length === 3") 'Shared deadline reveals every returned participant'
     Browser-Assert (Js "!document.body.textContent.includes('REDMOND') && document.querySelectorAll('.board-table thead th').length === 6") 'Organizer leaderboard does not display workplace ID columns or historical identifiers'
     Browser-Assert (Js "document.querySelector('.celebration-burst') !== null") 'Published team results trigger a brief celebration'
-    Browser-Assert (Js "document.querySelectorAll('[class*=meme]').length === 0") 'Published leaderboard contains no meme content'
+    Browser-Assert (Js "document.querySelector('.party-meme') !== null && document.querySelectorAll('#board-published [class*=meme]').length === 0") 'Leaderboard comedy stays separate from authoritative scores, medals and exports'
     Browser-Assert (Js "document.querySelector('#board-rows').textContent.includes('<img src=x') && document.querySelectorAll('#board-rows img').length === 0") 'Published display names cannot create HTML'
     Browser-Assert (Js "document.querySelectorAll('.winner-card').length === 3 && document.querySelector('.winner-card.medal-gold').textContent.includes('39s') && document.querySelector('.winner-card.medal-silver').textContent.includes('51s') && document.querySelector('.winner-card.medal-bronze').textContent.includes('20s')") 'Organizer podium shows gold, silver and bronze in server score-first and time-second order'
     Browser-Assert (Js "document.querySelector('#winner-podium').textContent.includes('<img src=x') && document.querySelectorAll('#winner-podium img').length === 0 && document.querySelectorAll('#board-rows .time-cell').length === 3") 'Podium escapes names and leaderboard includes each server-measured time'
@@ -279,8 +305,23 @@ try {
     Wait-Js "document.querySelector('#quiz-question-number').textContent.includes('QUESTION 05')"
     Browser-Assert (Js "document.querySelector('#answers-count').textContent === '1 of 10 answered'") 'Resuming after multiple deadlines skips expired questions while retaining saved answers'
     $null = Js "var s = JSON.parse(localStorage.getItem('test-shared-state')); s.questionIndex = 9; s.questionStartedAt = new Date(Date.now()-14000).toISOString(); localStorage.setItem('test-shared-state', JSON.stringify(s))"
-    Wait-Js "location.pathname.endsWith('finish.html') && document.querySelector('#finish-waiting')"
+    Wait-Js "location.pathname.endsWith('finish.html') && document.readyState === 'complete' && document.querySelector('#finish-countdown')?.textContent.includes(':')"
     Browser-Assert (Js "!document.querySelector('#finish-waiting').hidden && document.querySelector('#finish-thanks').hidden") 'Final-question timeout ends the quiz but keeps results behind the publication gate'
+    $null = Js "var s = JSON.parse(localStorage.getItem('test-shared-state')); s.endsAt = new Date(Date.now()-1000).toISOString(); localStorage.setItem('test-shared-state',JSON.stringify(s))"
+    $null = Cdp 'Page.navigate' @{ url = $base }
+    Wait-Js "document.querySelector('#edition')?.textContent.includes('COMPLETE')"
+    Browser-Assert (Js "!document.querySelector('#party-console').open && document.documentElement.scrollWidth <= innerWidth && document.querySelector('[data-party-lounge]').scrollWidth <= document.querySelector('[data-party-lounge]').clientWidth") 'Mobile comedy starts minimized and the full cast and meme cards fit a 320px viewport'
+    $null = Js "document.querySelector('#party-console summary').click()"
+    Browser-Assert (Js "document.querySelector('#party-console').open && document.querySelector('#party-console').getBoundingClientRect().left >= 0 && document.querySelector('#party-console').getBoundingClientRect().right <= innerWidth") 'Mobile manager terminal expands within the viewport'
+    Screenshot 'team-comedy-mobile'
+    $null = Js "document.querySelector('#organizer-open').click(); document.querySelector('#organizer-password').value='browser-only-fixture'; document.querySelector('#organizer-form').requestSubmit(document.querySelector('#organizer-form button[type=submit]'))"
+    Wait-Js "!document.querySelector('#organizer-controls').hidden && !document.querySelector('#new-round').disabled"
+    $null = Js "window.beforeRebootJoke=document.querySelector('#party-crew-joke').textContent; document.querySelector('#new-round').click()"
+    Wait-Js "document.querySelector('#party-lobby-status').textContent.includes('Fresh lobby') && document.querySelector('#edition').textContent === 'LOBBY OPEN'"
+    Browser-Assert (Js "document.querySelector('#party-crew-joke').textContent !== window.beforeRebootJoke && document.querySelector('#joined-count').textContent === '0' && window.fixtureCalls.includes('quiz_admin_create_round')") 'An organizer lobby refresh deploys fresh jokes without inventing registered players'
+    $null = Js "document.querySelector('[data-close=organizer-dialog]').click()"
+    $null = Cdp 'Emulation.setDeviceMetricsOverride' @{ width = 1440; height = 1150; deviceScaleFactor = 1; mobile = $false }
+    Screenshot 'team-comedy-desktop'
     Browser-Assert ($script:browserErrors.Count -eq 0) ('No uncaught JavaScript errors: ' + ($script:browserErrors -join ', '))
     Write-Host "All $script:browserChecks shared-browser checks passed."
 } catch {

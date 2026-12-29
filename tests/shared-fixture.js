@@ -2,7 +2,7 @@
 (() => {
   const nativeFetch = window.fetch.bind(window);
   window.fixtureCalls = [];
-  const id = "11111111-1111-4111-8111-111111111111";
+  const defaultId = "11111111-1111-4111-8111-111111111111";
   Object.defineProperty(window, "PATCHPARTY_CONFIG", {
     get: () => ({ supabaseUrl: "https://browser-fixture.supabase.co", supabaseKey: "sb_publishable_browser_fixture" }),
     set: () => {}
@@ -13,8 +13,9 @@
     const name = String(input).split("/").at(-1);
     window.fixtureCalls.push(name);
     const args = JSON.parse(options.body);
-    const state = JSON.parse(localStorage.getItem("test-shared-state") || '{"phase":"lobby","answers":{},"joined":false,"emailRecipient":"manager@example.com"}');
     const questions = (await (await nativeFetch("./questions.json")).json()).slice(0, 10);
+    const state = JSON.parse(localStorage.getItem("test-shared-state") || '{"phase":"lobby","answers":{},"joined":false,"emailRecipient":"manager@example.com"}');
+    const id = state.roundId || defaultId;
     const ended = state.endsAt && Date.now() >= Date.parse(state.endsAt);
     state.questionIndex ??= 0;
     if (state.phase === "active" && !state.submittedAt && state.questionStartedAt) {
@@ -57,6 +58,13 @@
     } else if (name === "quiz_admin_logout") {
       state.adminValid = false;
       result = null;
+    } else if (name === "quiz_admin_create_round") {
+      if (!state.adminValid || args.p_admin_token !== "33333333-3333-4333-8333-333333333333") {
+        return new Response(JSON.stringify({ message: "Organizer session expired. Please sign in again." }), { status: 400 });
+      }
+      Object.assign(state, { roundId: crypto.randomUUID(), phase: "lobby", joined: false, answers: {}, questionIndex: 0 });
+      for (const key of ["startsAt", "endsAt", "questionStartedAt", "submittedAt", "emailDelivery"]) delete state[key];
+      result = { id: state.roundId };
     } else if (name === "quiz_admin_start_round") {
       state.phase = "active";
       state.startsAt = state.questionStartedAt = new Date().toISOString();

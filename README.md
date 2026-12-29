@@ -52,6 +52,12 @@ Create a new lobby each Friday; starting a round is deliberately an organizer ac
 
 Display names are self-entered, not Microsoft single sign-on or directory-verified identities. Historical registrations and answers remain intact, but workplace IDs are never included in leaderboard responses, email jobs, or exports. Participant resume tokens are stored in that browser's local storage; clearing storage or changing browsers loses self-service resume/review. Organizer sessions last eight hours and are stored only in the tab's session storage. This is a friendly learning game, not a secure examination: the static question bank includes learning answer keys.
 
+## Team comedy lounge
+
+The overview, finish page, and organizer leaderboard share `party-lounge.js` and `party-lounge.css`, retaining the existing purple and pastel theme. A clearly labeled, static comedy cast is separate from real registrations and results. Name chips select personalized jokes; original text memes cycle through English, Hindi, and Hinglish. A minimizable, coding-style terminal gives both managers rotating fictional dialogue.
+
+Creating a fresh lobby dispatches `patchparty:lobby`, refreshing the team's banter without changing quiz data. Joke rotation pauses while a dialog is open, a form is being edited, the lounge or terminal has pointer hover or keyboard focus, the tab is hidden, or reduced motion is enabled. Manual controls remain available. Pause and minimize preferences are stored locally; storage restrictions do not stop the lounge working. The terminal starts minimized on mobile and is hidden during quiz and organizer dialogs. All comedy assets are local: no external meme services, tracking, or joke API calls.
+
 ## Automatic manager email
 
 Results use the recipient already saved in the private database, never in source or public configuration. **Organizer controls** shows email status without asking for an address or offering a recipient editor. Once the service is connected, starting a round queues one email to the saved recipient. The configured server or local sender checks due results every minute, even when browser tabs are closed. The message includes a professional summary, ranked results, and an attached CSV with every recorded answer and correct answer. Workplace IDs are excluded.

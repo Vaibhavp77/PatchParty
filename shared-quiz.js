@@ -97,6 +97,9 @@
       }
       round = snapshot.round;
       player = snapshot.player;
+      if (round?.status === "lobby" && round.id !== previous?.id) {
+        document.dispatchEvent(new CustomEvent("patchparty:lobby", { detail: { id: round.id } }));
+      }
       if (quiz && !quiz.practice) syncQuiz();
       $("#site-status").textContent = "Shared round connected. Answers save to Supabase; only the organizer can view team results.";
       $("#site-status").classList.remove("is-error");
