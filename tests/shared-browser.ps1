@@ -10,7 +10,7 @@ if ($Serve) {
             $context = $server.GetContext()
             $relative = $context.Request.Url.AbsolutePath -replace '^/PatchParty/', ''
             if ($relative -eq '') { $relative = 'index.html' }
-            $allowed = @('index.html', 'leaderboard.html', 'finish.html', 'styles.css', 'shared-api.js', 'shared-quiz.js', 'leaderboard.js', 'finish.js', 'celebration.js', 'supabase-config.js', 'questions.json', 'wwwroot/styles.css', 'wwwroot/favicon.svg', 'assets/thank-you/team-thanks.jpg')
+            $allowed = @('index.html', 'leaderboard.html', 'finish.html', 'styles.css', 'shared-api.js', 'shared-quiz.js', 'leaderboard.js', 'finish.js', 'celebration.js', 'supabase-config.js', 'questions.json', 'wwwroot/styles.css', 'wwwroot/favicon.svg', 'assets/thank-you/thank-you-dog.jpg')
             if ($context.Request.Url.AbsolutePath.StartsWith('/PatchParty/') -and $relative -in $allowed) {
                 $file = Join-Path $root ($relative.Replace('/', '\'))
                 $context.Response.ContentType = switch ([IO.Path]::GetExtension($file)) {
@@ -132,7 +132,7 @@ try {
     Browser-Assert (Js "document.querySelector('#finish-thanks').hidden") 'A fast browser clock cannot bypass the server publication gate'
     $null = Js "Date.now = window.realDateNow"
     $null = Js "var s = JSON.parse(localStorage.getItem('test-shared-state')); s.endsAt = new Date(Date.now() - 1000).toISOString(); localStorage.setItem('test-shared-state', JSON.stringify(s))"
-    Wait-Js "!document.querySelector('#finish-thanks').hidden && document.querySelector('#thank-you-image').complete && document.querySelector('#thank-you-image').naturalWidth === 270"
+    Wait-Js "!document.querySelector('#finish-thanks').hidden && document.querySelector('#thank-you-image').complete && document.querySelector('#thank-you-image').naturalWidth === 736"
     Browser-Assert (Js "document.querySelector('#finish-waiting').hidden && document.querySelector('#finish-title').textContent.includes('valuable time') && document.querySelectorAll('#board-rows').length === 0") 'Server deadline displays a thank-you and the exact supplied picture, not automatic scores'
     Screenshot 'team-thank-you'
     Browser-Assert (Js "document.querySelector('#finish-leaderboard').hidden && !window.fixtureCalls.includes('quiz_leaderboard')") 'Participant thank-you has no leaderboard link and never requests private results'

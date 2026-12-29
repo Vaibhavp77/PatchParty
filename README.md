@@ -76,7 +76,7 @@ Another 120 questions add BitLocker Management, ClientFX (client installation, u
 | `index.html`, `shared-quiz.js` | Lobby, organizer controls, shared quiz, practice |
 | `leaderboard.html`, `leaderboard.js` | Organizer sign-in, private team results and REDMOND IDs, CSV |
 | `finish.html`, `finish.js` | Timer-only wait followed by a server-confirmed thank-you |
-| `assets/thank-you/team-thanks.jpg` | Exact picture supplied by the organizer |
+| `assets/thank-you/thank-you-dog.jpg` | Thank-you dog meme selected by the organizer, hosted locally |
 | `shared-api.js`, `supabase-config.js` | PostgREST RPC transport and public project settings |
 | `supabase/setup.sql` | Private tables, server deadline, scoring, organizer/player RPCs |
 | `questions.json` | All 480 authored questions |
