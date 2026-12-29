@@ -42,15 +42,15 @@ Use an HTTP server such as VS Code Live Server to preview locally. Opening the H
 ## Friday playbook
 
 1. Open **Organizer controls**, sign in, and select **Create a new lobby**. It replaces all ten prior questions for everyone, avoiding previously used IDs until the bank is exhausted.
-2. Share the main page link. Up to 27 people join with unique display names. The page discloses that names and scores will be public.
+2. Share the main page link. Up to 27 people join with a display name followed by a **required Microsoft REDMOND ID**, such as `REDMOND\sc-youralias`. The gray `REDMOND\sc-*******` placeholder is only an example, not a default value. IDs are format-checked, recorded privately, and unique per round (case-insensitive).
 3. Once the crew joins, select **Start the 3-minute round**. There is one server deadline; late arrivals receive only the remaining time. A running round cannot be replaced.
 4. Every selected answer saves before navigation is enabled. **Finish my answers** freezes that player's picks and opens `finish.html?round=ROUND-ID`: only a waiting countdown, with no scores, answers, or meme before the deadline. Reloading preserves the round-specific waiting screen.
-5. At the deadline, the database stops accepting answers. Open quizzes also redirect to the finish page. It shows a funny thank-you and the organizer-supplied picture only after the server confirms publication. Participants can optionally open the separate leaderboard. Waiting leaderboards reveal all registered players together, including unfinished players. Closed tabs contribute their already-saved answers.
-6. Everyone can see ranks, scores, number answered, and finish status, and download the leaderboard CSV. Equal scores share a rank; unanswered questions score zero. Each participant can also view their own answer explanations using their browser's saved resume token.
+5. At the deadline, the database stops accepting answers. Open quizzes also redirect to the finish page. It shows a funny thank-you and the organizer-supplied picture only after the server confirms completion. The public finish-status RPC returns only the round ID, deadline, completion flag, and server time: no names, IDs, scores, or answers.
+6. **Only a password-authenticated organizer** can open the leaderboard, view names, REDMOND IDs, ranks, scores, number answered and finish status, or download the CSV. A direct leaderboard URL shows organizer sign-in. The backend checks the organizer session on every results request, including archived rounds. Signing out or session expiry removes displayed results. Equal scores share a rank; unanswered questions score zero. Closed tabs contribute their already-saved answers.
 
-Create a new lobby each Friday; starting a round is deliberately an organizer action, not an unattended weekly timer. Old round-specific leaderboard links remain available after refresh. Nothing automatically emails a manager; the manager uses the same leaderboard or CSV.
+Create a new lobby each Friday; starting a round is deliberately an organizer action, not an unattended weekly timer. Old round-specific leaderboards remain available to authenticated organizers after refresh. Nothing automatically emails a manager; the manager signs in to use the leaderboard or CSV.
 
-Display names are not verified corporate identities. Participant resume tokens are stored in that browser's local storage; clearing storage or changing browsers loses self-service resume/review. Organizer sessions last eight hours and are stored only in the tab's session storage. This is a friendly learning game, not a secure examination: the static question bank includes learning answer keys.
+Display names and REDMOND IDs are self-entered, not Microsoft single sign-on or directory-verified identities. Historical registrations made before the ID requirement remain intact and show **Not recorded** to the organizer. New registrations cannot omit the ID. Participant resume tokens are stored in that browser's local storage; clearing storage or changing browsers loses self-service resume/review. Organizer sessions last eight hours and are stored only in the tab's session storage. This is a friendly learning game, not a secure examination: the static question bank includes learning answer keys.
 
 ## Question coverage
 
@@ -74,7 +74,7 @@ Another 120 questions add BitLocker Management, ClientFX (client installation, u
 | File | Purpose |
 |---|---|
 | `index.html`, `shared-quiz.js` | Lobby, organizer controls, shared quiz, practice |
-| `leaderboard.html`, `leaderboard.js` | Locked countdown, public results, private self-review, CSV |
+| `leaderboard.html`, `leaderboard.js` | Organizer sign-in, private team results and REDMOND IDs, CSV |
 | `finish.html`, `finish.js` | Timer-only wait followed by a server-confirmed thank-you |
 | `assets/thank-you/team-thanks.jpg` | Exact picture supplied by the organizer |
 | `shared-api.js`, `supabase-config.js` | PostgREST RPC transport and public project settings |
@@ -88,7 +88,7 @@ Another 120 questions add BitLocker Management, ClientFX (client installation, u
 .\tests\shared-database.ps1 -PostgresBin 'C:\path\to\pgsql\bin'
 ```
 
-Browser tests use installed Chrome/Edge, a temporary loopback static server under `/PatchParty/`, and a test-only transport fixture injected through CDP. They exercise practice without configuration, joining, organizer start, save-before-navigation, early finish, deadline redirect/reveal, escaped names, CSV, and mobile layouts. No fake scores are loaded by production pages.
+Browser tests use installed Chrome/Edge, a temporary loopback static server under `/PatchParty/`, and a test-only transport fixture injected through CDP. They exercise practice without configuration, required-ID registration, organizer start, save-before-navigation, timer-only finish, private leaderboard authentication/revocation, escaped names, CSV, and mobile layouts. Database tests also verify anonymous and forged-token denial, ID validation, and removal of the legacy public-results API. No fake scores are loaded by production pages.
 
 Database tests require PostgreSQL with `pgcrypto`. They start an isolated loopback test cluster, apply the schema twice, and verify 27-player capacity, server-enforced timing, hidden early results, late-write rejection, scoring, saved incomplete answers, restricted table access, session revocation, and archived leaderboards. They do not connect to your Supabase project.
 

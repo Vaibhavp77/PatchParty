@@ -94,14 +94,22 @@ try {
     $null = Js "document.querySelector('#play-open').click()"
     Wait-Js "document.querySelector('#join-dialog').open"
     $null = Js "document.querySelector('#player-name').value = '<img src=x onerror=alert(1)> Pal'; document.querySelector('#join-form').requestSubmit(document.querySelector('#join-form button[type=submit]'))"
+    Browser-Assert (Js "!document.querySelector('#player-redmond-id').checkValidity() && document.querySelector('#join-dialog').open && !window.fixtureCalls.includes('quiz_join_round')") 'A REDMOND ID is required immediately after the display name'
+    Browser-Assert (Js "document.querySelector('#player-name').nextElementSibling.htmlFor === 'player-redmond-id' && document.querySelector('#player-redmond-id').placeholder === 'REDMOND\\sc-*******'") 'REDMOND ID prompt follows the name and shows the requested gray example'
+    $null = Js "document.querySelector('#player-redmond-id').value = document.querySelector('#player-redmond-id').placeholder"
+    Browser-Assert (Js "!document.querySelector('#player-redmond-id').checkValidity()") 'The placeholder cannot be submitted as an actual REDMOND ID'
+    $null = Js "document.querySelector('#player-redmond-id').value = 'REDMOND\\sc-browserpal'; document.querySelector('#join-form').requestSubmit(document.querySelector('#join-form button[type=submit]'))"
     Wait-Js "document.querySelector('#round-note').textContent.includes('registered')"
     Browser-Assert (Js "localStorage.getItem('patchparty-member:11111111-1111-4111-8111-111111111111') !== null") 'Joining stores the participant resume capability'
     Browser-Assert (Js "document.querySelectorAll('#round-note img').length === 0") 'Lobby displays names as text'
+    Browser-Assert (Js "JSON.parse(localStorage.getItem('test-shared-state')).redmondId === 'REDMOND\\sc-browserpal' && [...document.querySelectorAll('[data-organizer-only]')].every(e => e.hidden)") 'Registration saves the ID and keeps leaderboard links hidden for participants'
     $null = Js "document.querySelector('#organizer-open').click(); document.querySelector('#organizer-password').value = 'browser-only-fixture'; document.querySelector('#organizer-form').requestSubmit(document.querySelector('#organizer-form button[type=submit]'))"
     Wait-Js "!document.querySelector('#organizer-controls').hidden"
+    Browser-Assert (Js "[...document.querySelectorAll('[data-organizer-only]')].every(e => !e.hidden)") 'Verified organizer login reveals leaderboard links'
     $null = Js "document.querySelector('#start-round').click()"
     Wait-Js "document.querySelector('#quiz-dialog').open"
     Browser-Assert (Js "document.querySelector('#quiz-timer').textContent.startsWith('2:') || document.querySelector('#quiz-timer').textContent === '3:00'") 'Organizer start opens the shared countdown'
+    $null = Js "sessionStorage.removeItem('patchparty-organizer')"
     $null = Js "document.querySelector('.answer-option input').click()"
     Browser-Assert (Js "document.querySelector('#quiz-next').disabled && document.querySelector('#answer-options').disabled") 'Navigation waits until the selected answer is saved'
     Wait-Js "!document.querySelector('#quiz-next').disabled"
@@ -127,9 +135,21 @@ try {
     Wait-Js "!document.querySelector('#finish-thanks').hidden && document.querySelector('#thank-you-image').complete && document.querySelector('#thank-you-image').naturalWidth === 270"
     Browser-Assert (Js "document.querySelector('#finish-waiting').hidden && document.querySelector('#finish-title').textContent.includes('valuable time') && document.querySelectorAll('#board-rows').length === 0") 'Server deadline displays a thank-you and the exact supplied picture, not automatic scores'
     Screenshot 'team-thank-you'
-    $null = Js "document.querySelector('#finish-leaderboard').click()"
+    Browser-Assert (Js "document.querySelector('#finish-leaderboard').hidden && !window.fixtureCalls.includes('quiz_leaderboard')") 'Participant thank-you has no leaderboard link and never requests private results'
+    $null = Cdp 'Page.navigate' @{ url = ($base + 'leaderboard.html?round=11111111-1111-4111-8111-111111111111') }
+    Wait-Js "document.readyState === 'complete' && document.querySelector('#board-status')?.textContent.includes('view or download')"
+    Browser-Assert (Js "!document.querySelector('#board-access').hidden && document.querySelector('#board-published').hidden && !window.fixtureCalls.includes('quiz_leaderboard')") 'Direct leaderboard links require organizer sign-in without fetching results'
+    $null = Js "sessionStorage.setItem('patchparty-organizer', '99999999-9999-4999-8999-999999999999')"
+    $null = Cdp 'Page.reload'
+    Wait-Js "document.querySelector('#board-login-error')?.textContent.includes('session expired')"
+    Browser-Assert (Js "document.querySelector('#board-published').hidden && document.querySelectorAll('#board-rows tr').length === 0") 'A forged browser token cannot display results'
+    $null = Js "document.querySelector('#board-password').value = 'wrong'; document.querySelector('#board-login-form').requestSubmit(document.querySelector('#board-login-form button'))"
+    Wait-Js "document.querySelector('#board-login-error').textContent.includes('not correct')"
+    Browser-Assert (Js "document.querySelector('#board-published').hidden") 'An incorrect organizer password does not unlock the leaderboard'
+    $null = Js "document.querySelector('#board-password').value = 'browser-only-fixture'; document.querySelector('#board-login-form').requestSubmit(document.querySelector('#board-login-form button'))"
     Wait-Js "!document.querySelector('#board-published')?.hidden && document.querySelector('#board-rows')?.children.length === 2"
     Browser-Assert (Js "document.querySelectorAll('#board-rows tr').length === 2") 'Shared deadline reveals every returned participant'
+    Browser-Assert (Js "document.querySelector('#board-rows').textContent.includes('REDMOND\\sc-browserpal')") 'Only authenticated organizer results include REDMOND IDs'
     Browser-Assert (Js "document.querySelector('.celebration-burst') !== null") 'Published team results trigger a brief celebration'
     Browser-Assert (Js "document.querySelectorAll('[class*=meme]').length === 0") 'Published leaderboard contains no meme content'
     Browser-Assert (Js "document.querySelector('#board-rows').textContent.includes('<img src=x') && document.querySelectorAll('#board-rows img').length === 0") 'Published display names cannot create HTML'
@@ -137,9 +157,18 @@ try {
     Browser-Assert (Js "document.querySelectorAll('#my-review .review-item').length === 10") 'Participant gets their own post-deadline answer review'
     $null = Js "window.csvBlob = null; window.URL.createObjectURL = b => { window.csvBlob = b; return 'blob:fixture'; }; HTMLAnchorElement.prototype.click = function(){}; document.querySelector('#download-board').click()"
     Browser-Assert (Js "(await window.csvBlob.text()).includes(`"'\u003dSpreadsheet Pal`")") 'Leaderboard CSV neutralizes spreadsheet formulas'
+    Browser-Assert (Js "(await window.csvBlob.text()).includes('REDMOND ID') && (await window.csvBlob.text()).includes('REDMOND\\sc-browserpal')") 'Organizer CSV includes each recorded REDMOND ID'
     $null = Cdp 'Emulation.setDeviceMetricsOverride' @{ width = 390; height = 844; deviceScaleFactor = 1; mobile = $true }
     Browser-Assert (Js "document.documentElement.scrollWidth <= innerWidth") 'Mobile leaderboard has no page overflow'
     Screenshot 'shared-leaderboard-mobile'
+    $null = Js "var s = JSON.parse(localStorage.getItem('test-shared-state')); s.adminValid = false; localStorage.setItem('test-shared-state', JSON.stringify(s))"
+    Wait-Js "!document.querySelector('#board-access').hidden && document.querySelectorAll('#board-rows tr').length === 0"
+    Browser-Assert (Js "document.querySelector('#board-published').hidden && document.querySelector('#my-review').hidden") 'Revoked organizer access removes already displayed results and private review'
+    $null = Js "document.querySelector('#board-password').value = 'browser-only-fixture'; document.querySelector('#board-login-form').requestSubmit(document.querySelector('#board-login-form button'))"
+    Wait-Js "!document.querySelector('#board-published').hidden"
+    $null = Js "document.querySelector('#board-logout').click()"
+    Wait-Js "!document.querySelector('#board-access').hidden && JSON.parse(localStorage.getItem('test-shared-state')).adminValid === false"
+    Browser-Assert (Js "document.querySelectorAll('#board-rows tr').length === 0 && sessionStorage.getItem('patchparty-organizer') === null") 'Organizer logout clears displayed results, removes the browser token, and revokes the server session'
     $null = Cdp 'Page.navigate' @{ url = $base }
     Wait-Js "document.querySelector('#edition')?.textContent.includes('COMPLETE')"
     $null = Js "var s = JSON.parse(localStorage.getItem('test-shared-state')); s.endsAt = new Date(Date.now() + 2500).toISOString(); s.submittedAt = null; localStorage.setItem('test-shared-state', JSON.stringify(s))"

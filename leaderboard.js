@@ -10,8 +10,26 @@
   let busy = false;
   let reviewLoaded = false;
   let celebrated = false;
+  let organizerToken = api.adminToken();
+
+  function lock(message = "") {
+    board = null;
+    reviewLoaded = false;
+    $("#board-access").hidden = false;
+    $("#board-waiting").hidden = true;
+    $("#board-published").hidden = true;
+    $("#board-logout").hidden = true;
+    $("#board-rows").replaceChildren();
+    $("#board-summary").textContent = "";
+    $("#my-review").hidden = true;
+    $("#my-review-items").replaceChildren();
+    $("#board-login-error").textContent = message;
+    $("#board-status").textContent = "Organizer authentication is required to view or download team results.";
+  }
 
   function render() {
+    $("#board-access").hidden = true;
+    $("#board-logout").hidden = false;
     if (!board?.published) {
       $("#board-waiting").hidden = false;
       $("#board-published").hidden = true;
@@ -23,7 +41,7 @@
     $("#board-waiting").hidden = true;
     $("#board-published").hidden = false;
     $("#board-summary").textContent = `${board.rows.length} participants · 10 questions · 3 minutes · results published after ${new Date(board.endsAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
-    $("#board-rows").innerHTML = board.rows.length ? board.rows.map((row) => `<tr><td><span class="rank-badge ${row.rank === 1 ? "first" : ""}">${row.rank}</span></td><th scope="row">${escape(row.name)}</th><td class="score-cell">${row.score} / ${row.total}</td><td>${row.answered} / 10</td><td><span class="finish-badge">${row.submitted ? "Submitted" : "Time expired"}</span></td></tr>`).join("") : `<tr><td colspan="5">No participants registered for this round.</td></tr>`;
+    $("#board-rows").innerHTML = board.rows.length ? board.rows.map((row) => `<tr><td><span class="rank-badge ${row.rank === 1 ? "first" : ""}">${row.rank}</span></td><th scope="row">${escape(row.name)}</th><td>${escape(row.redmondId || "Not recorded")}</td><td class="score-cell">${row.score} / ${row.total}</td><td>${row.answered} / 10</td><td><span class="finish-badge">${row.submitted ? "Submitted" : "Time expired"}</span></td></tr>`).join("") : `<tr><td colspan="6">No participants registered for this round.</td></tr>`;
     $("#board-status").textContent = "Scores are calculated on the server from answers saved before the deadline. Equal scores share a rank.";
     if (!celebrated && board.rows.length) {
       celebrated = true;
@@ -37,7 +55,9 @@
     if (reviewLoaded || !board?.published) return;
     const token = api.memberToken(board.roundId);
     if (!token) return;
+    const admin = organizerToken;
     const mine = await api.rpc("quiz_my_result", { p_member_token: token });
+    if (!board?.published || admin !== organizerToken) return;
     $("#my-review-items").innerHTML = mine.questions.map((q, index) => {
       const chosen = mine.answers[q.id];
       const correct = chosen === q.answer;
@@ -47,29 +67,29 @@
     reviewLoaded = true;
   }
   async function refresh() {
-    if (busy) return;
+    if (busy || !organizerToken) return;
     busy = true;
+    const admin = organizerToken;
     try {
-      board = await api.rpc("quiz_leaderboard", { p_round_id: roundId });
+      const result = await api.rpc("quiz_leaderboard", { p_round_id: roundId, p_admin_token: admin });
+      if (admin !== organizerToken) return;
+      board = result;
       render();
       await loadReview();
     } catch (error) {
-      $("#board-status").textContent = `Leaderboard connection: ${error.message}`;
-      if (!board) {
-        $("#waiting-title").textContent = "The shared leaderboard needs a connection.";
-        $("#waiting-message").textContent = api.configured() ? error.message : "The project owner must connect the free Supabase project first. No shared scores are being collected yet.";
-        $("#board-countdown").textContent = "—";
-      }
+      if (admin !== organizerToken) return;
+      if (/session expired/i.test(error.message)) { organizerToken = null; api.storeAdmin(null); }
+      lock(error.message);
     } finally { busy = false; }
   }
   $("#download-board").addEventListener("click", () => {
-    if (!board?.published) return;
+    if (!board?.published || !organizerToken) return;
     const cell = (value) => {
       let text = String(value);
       if (/^\s*[=+\-@]/.test(text)) text = "'" + text;
       return `"${text.replaceAll('"', '""')}"`;
     };
-    const rows = [["Rank", "Display name", "Score", "Total", "Answered", "Status"], ...board.rows.map((row) => [row.rank, row.name, row.score, row.total, row.answered, row.submitted ? "Submitted" : "Time expired"])];
+    const rows = [["Rank", "Display name", "REDMOND ID", "Score", "Total", "Answered", "Status"], ...board.rows.map((row) => [row.rank, row.name, row.redmondId || "Not recorded", row.score, row.total, row.answered, row.submitted ? "Submitted" : "Time expired"])];
     const url = URL.createObjectURL(new Blob(["\ufeff" + rows.map((row) => row.map(cell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;
@@ -79,7 +99,28 @@
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
-  refresh();
-  setInterval(() => { if (!document.hidden && !board?.published) refresh(); }, 2000);
+  $("#board-login-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    event.submitter.disabled = true;
+    $("#board-login-error").textContent = "";
+    try {
+      const result = await api.rpc("quiz_admin_login", { p_password: $("#board-password").value });
+      organizerToken = result.token;
+      api.storeAdmin(organizerToken);
+      await refresh();
+    } catch (error) { lock(error.message); }
+    finally { $("#board-password").value = ""; event.submitter.disabled = false; }
+  });
+  $("#board-logout").addEventListener("click", async () => {
+    const admin = organizerToken;
+    organizerToken = null;
+    api.storeAdmin(null);
+    lock();
+    try { await api.rpc("quiz_admin_logout", { p_admin_token: admin }); }
+    catch (error) { $("#board-login-error").textContent = `Signed out in this tab. ${error.message}`; }
+  });
+  if (organizerToken) refresh(); else lock();
+  setInterval(() => { if (!document.hidden) refresh(); }, 2000);
   setInterval(updateClock, 250);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 })();

@@ -23,13 +23,25 @@
         player: state.joined && args.p_member_token ? { name: state.name, answers: state.answers, submittedAt: state.submittedAt } : null
       };
     } else if (name === "quiz_join_round") {
+      if (!/^REDMOND\\sc-[a-z0-9][a-z0-9._-]*$/i.test(args.p_redmond_id || "")) {
+        return new Response(JSON.stringify({ message: "Enter your Microsoft REDMOND ID." }), { status: 400 });
+      }
       state.joined = true;
       state.name = args.p_name;
+      state.redmondId = args.p_redmond_id;
       result = { memberToken: "22222222-2222-4222-8222-222222222222" };
     } else if (name === "quiz_admin_login") {
+      if (args.p_password === "wrong") return new Response(JSON.stringify({ error: "That organizer password is not correct." }));
+      state.adminValid = true;
       result = { token: "33333333-3333-4333-8333-333333333333" };
     } else if (name === "quiz_admin_status") {
+      if (!state.adminValid || args.p_admin_token !== "33333333-3333-4333-8333-333333333333") {
+        return new Response(JSON.stringify({ message: "Organizer session expired. Please sign in again." }), { status: 400 });
+      }
       result = { usedIds: [], previousIds: [], rounds: [] };
+    } else if (name === "quiz_admin_logout") {
+      state.adminValid = false;
+      result = null;
     } else if (name === "quiz_admin_start_round") {
       state.phase = "active";
       state.endsAt = new Date(Date.now() + 180000).toISOString();
@@ -41,12 +53,17 @@
     } else if (name === "quiz_submit_round") {
       state.submittedAt = new Date().toISOString();
       result = { submitted: true };
+    } else if (name === "quiz_round_status") {
+      result = { published: Boolean(ended), roundId: id, endsAt: state.endsAt };
     } else if (name === "quiz_leaderboard") {
+      if (!state.adminValid || args.p_admin_token !== "33333333-3333-4333-8333-333333333333") {
+        return new Response(JSON.stringify({ message: "Organizer session expired. Please sign in again." }), { status: 400 });
+      }
       result = {
         published: Boolean(ended), roundId: id, endsAt: state.endsAt, joined: 2,
         ...(ended ? { rows: [
-          { rank: 1, name: state.name, score: 10, total: 10, answered: 10, submitted: true },
-          { rank: 2, name: "=Spreadsheet Pal", score: 2, total: 10, answered: 3, submitted: false }
+          { rank: 1, name: state.name, redmondId: state.redmondId, score: 10, total: 10, answered: 10, submitted: true },
+          { rank: 2, name: "=Spreadsheet Pal", redmondId: "REDMOND\\sc-sheet", score: 2, total: 10, answered: 3, submitted: false }
         ] } : {})
       };
     } else if (name === "quiz_my_result") {

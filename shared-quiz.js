@@ -10,6 +10,7 @@
   let player;
   let token = null;
   let organizerToken = api.adminToken();
+  let organizerVerified = false;
   let quiz;
   let saving = false;
   let polling = false;
@@ -54,9 +55,9 @@
     }
     $("#edition").textContent = round.status === "lobby" ? "LOBBY OPEN" : round.status === "active" ? "ROUND IN PROGRESS" : "ROUND COMPLETE";
     if (round.status === "ended") {
-      button.textContent = player ? "Your Friday finish →" : "See everyone's results →";
-      button.disabled = false;
-      $("#round-note").textContent = "That's a wrap! Your team's results are waiting on the leaderboard.";
+      button.textContent = player ? "Your Friday finish →" : organizerVerified ? "See team results →" : "Round finished";
+      button.disabled = !player && !organizerVerified;
+      $("#round-note").textContent = "That's a wrap! Your organizer can view the team's results.";
     } else if (player && round.status === "lobby") {
       button.textContent = "You're in · waiting for start";
       button.disabled = true;
@@ -64,11 +65,11 @@
     } else if (player?.submittedAt) {
       button.textContent = "View results countdown →";
       button.disabled = false;
-      $("#round-note").textContent = "Your answers are final. Everyone's scores reveal together.";
+      $("#round-note").textContent = "Your answers are final. A thank-you awaits at the shared finish line.";
     } else {
       button.textContent = player ? "Continue my round →" : round.status === "active" ? "Join the live round →" : "Join round →";
       button.disabled = !player && round.joined >= round.capacity;
-      $("#round-note").textContent = round.status === "active" ? "The clock is shared. Late arrivals only get the remaining time." : "Choose your display name before the organizer starts.";
+      $("#round-note").textContent = round.status === "active" ? "The clock is shared. Late arrivals only get the remaining time." : "Enter your display name and REDMOND ID before the organizer starts.";
     }
     updateClocks();
   }
@@ -90,7 +91,7 @@
       }
       round = snapshot.round;
       player = snapshot.player;
-      $("#site-status").textContent = "Shared round connected. Answers save to Supabase; scores reveal together after the server deadline.";
+      $("#site-status").textContent = "Shared round connected. Answers save to Supabase; only the organizer can view team results.";
       $("#site-status").classList.remove("is-error");
       paintHome();
       if (player && round?.status === "active" && !player.submittedAt && previous?.status === "lobby" && !quiz?.practice) {
@@ -112,8 +113,8 @@
         if (quiz && !quiz.practice) goToFinish();
       }
     } else {
-      $("#countdown-label").textContent = round?.status === "ended" ? "Scores are ready for everyone" : "Waiting for the organizer";
-      $("#countdown-note").textContent = round?.status === "ended" ? "Open the leaderboard to view team results." : "Join the lobby first. The organizer starts the round.";
+      $("#countdown-label").textContent = round?.status === "ended" ? "That's a wrap, team!" : "Waiting for the organizer";
+      $("#countdown-note").textContent = round?.status === "ended" ? "Thank you for joining. Team results are organizer-only." : "Join the lobby first. The organizer starts the round.";
     }
     if (!quiz || $("#quiz-play").hidden) return;
     const seconds = quiz.practice ? Math.max(0, Math.floor((Date.now() - quiz.startedAt) / 1000)) : api.remaining(round.endsAt);
@@ -126,7 +127,7 @@
       await refreshRound();
       if (!round) return;
       if (player?.submittedAt || (player && round.status === "ended")) { goToFinish(); return; }
-      if (round.status === "ended") { location.assign(boardUrl()); return; }
+      if (round.status === "ended") { if (organizerVerified) location.assign(boardUrl()); return; }
       if (player && round.status === "active") { openQuiz(round.questions, false); return; }
       if (player) return;
       $("#join-error").textContent = "";
@@ -138,7 +139,9 @@
     event.submitter.disabled = true;
     $("#join-error").textContent = "";
     try {
-      const joined = await api.rpc("quiz_join_round", { p_round_id: round.id, p_name: $("#player-name").value.trim() });
+      const redmondId = $("#player-redmond-id").value.trim();
+      if (!/^REDMOND\\sc-[a-z0-9][a-z0-9._-]*$/i.test(redmondId)) throw new Error("Enter your Microsoft REDMOND ID as REDMOND\\sc-youralias.");
+      const joined = await api.rpc("quiz_join_round", { p_round_id: round.id, p_name: $("#player-name").value.trim(), p_redmond_id: redmondId });
       token = joined.memberToken;
       const stored = api.storeMember(round.id, token);
       closeDialog("join-dialog");
@@ -254,9 +257,12 @@
 
   async function organizerStatus() {
     const status = await api.rpc("quiz_admin_status", { p_admin_token: organizerToken });
+    organizerVerified = true;
+    document.querySelectorAll("[data-organizer-only]").forEach((link) => { link.hidden = false; });
     $("#organizer-form").hidden = true;
     $("#organizer-controls").hidden = false;
     paintOrganizer();
+    paintHome();
     return status;
   }
   function paintOrganizer() {
@@ -269,7 +275,7 @@
     $("#organizer-dialog").showModal();
     if (organizerToken) {
       try { await organizerStatus(); }
-      catch (error) { $("#organizer-error").textContent = error.message; $("#organizer-form").hidden = false; $("#organizer-controls").hidden = true; }
+      catch (error) { $("#organizer-error").textContent = error.message; clearOrganizer(); }
     }
   });
   $("#organizer-form").addEventListener("submit", async (event) => {
@@ -320,12 +326,18 @@
   $("#organizer-logout").addEventListener("click", async () => {
     try { await api.rpc("quiz_admin_logout", { p_admin_token: organizerToken }); }
     catch (error) { $("#organizer-error").textContent = error.message; return; }
-    organizerToken = null;
-    api.storeAdmin(null);
-    $("#organizer-form").hidden = false;
-    $("#organizer-controls").hidden = true;
+    clearOrganizer();
     closeDialog("organizer-dialog");
   });
+  function clearOrganizer() {
+    organizerToken = null;
+    organizerVerified = false;
+    api.storeAdmin(null);
+    document.querySelectorAll("[data-organizer-only]").forEach((link) => { link.hidden = true; });
+    $("#organizer-form").hidden = false;
+    $("#organizer-controls").hidden = true;
+    paintHome();
+  }
 
   async function boot() {
     try {
@@ -349,6 +361,7 @@
     }
     try { await refreshRound(); }
     catch (error) { $("#site-status").textContent = `Shared round unavailable: ${error.message}`; $("#site-status").classList.add("is-error"); }
+    if (organizerToken) { try { await organizerStatus(); } catch { clearOrganizer(); } }
     setInterval(() => { if (!document.hidden) refreshRound().catch(() => { $("#site-status").textContent = "Connection interrupted. Saved answers are safe; reconnecting to the shared round…"; }); }, 2000);
     document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshRound().catch(() => {}); });
   }

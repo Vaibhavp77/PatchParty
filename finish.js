@@ -19,7 +19,7 @@
     busy = true;
     try {
       if (!roundId) throw new Error("Open this page from your quiz round to see its countdown.");
-      const board = await api.rpc("quiz_leaderboard", { p_round_id: roundId });
+      const board = await api.rpc("quiz_round_status", { p_round_id: roundId });
       if (!board.roundId) throw new Error("This round could not be found.");
       endsAt = board.endsAt;
       document.querySelector("#finish-error").textContent = "";
@@ -33,7 +33,15 @@
       document.querySelector("#finish-thanks").hidden = false;
       const image = document.querySelector("#thank-you-image");
       image.src = image.dataset.src;
-      document.querySelector("#finish-leaderboard").href = `./leaderboard.html?round=${encodeURIComponent(board.roundId)}`;
+      const token = api.adminToken();
+      if (token) {
+        try {
+          await api.rpc("quiz_admin_status", { p_admin_token: token });
+          const link = document.querySelector("#finish-leaderboard");
+          link.href = `./leaderboard.html?round=${encodeURIComponent(board.roundId)}`;
+          link.hidden = false;
+        } catch { /* Participants do not have organizer access. */ }
+      }
       document.querySelector("#finish-title").focus();
       window.PatchPartyCelebrate?.();
     } catch (error) {

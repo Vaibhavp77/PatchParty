@@ -69,15 +69,21 @@ try {
     $round = (Json "select public.quiz_admin_create_round('$admin', $(Literal $firstQuestions)::jsonb);").id
     $lobby = Json 'select public.quiz_get_round();'
     Db-Assert ($lobby.round.status -eq 'lobby' -and $lobby.round.questions.Count -eq 0) 'Lobby hides questions before the shared start'
+    Must-Fail "select public.quiz_join_round('$round', 'Missing ID');" 'does not exist' 'The legacy join API cannot bypass mandatory REDMOND IDs'
+    Must-Fail "select public.quiz_join_round('$round', 'Missing ID', null);" 'REDMOND ID' 'A REDMOND ID is mandatory on the backend'
+    Must-Fail "select public.quiz_join_round('$round', 'Blank ID', '');" 'REDMOND ID' 'Blank REDMOND IDs are rejected'
+    Must-Fail "select public.quiz_join_round('$round', 'Wrong format', 'jsmith@microsoft.com');" 'REDMOND ID' 'REDMOND IDs must use the requested domain and sc-alias format'
+    Must-Fail "select public.quiz_join_round('$round', 'Placeholder', 'REDMOND\sc-*******');" 'REDMOND ID' 'The gray placeholder is not a valid ID'
     $players = @()
-    $players += Json "select public.quiz_join_round('$round', 'Test Pal 01');"
-    Must-Fail "select public.quiz_join_round('$round', 'test pal 01');" 'already in this round' 'Duplicate display names are rejected case-insensitively'
+    $players += Json "select public.quiz_join_round('$round', 'Test Pal 01', 'redmond\SC-test01');"
+    Must-Fail "select public.quiz_join_round('$round', 'test pal 01', 'REDMOND\sc-distinct');" 'already in this round' 'Duplicate display names are rejected case-insensitively'
+    Must-Fail "select public.quiz_join_round('$round', 'Different name', 'REDMOND\sc-TEST01');" 'already registered' 'One REDMOND ID cannot register twice using different display names'
     for ($i = 2; $i -le 27; $i++) {
         $name = 'Test Pal {0:00}' -f $i
-        $players += Json "select public.quiz_join_round('$round', '$name');"
+        $players += Json "select public.quiz_join_round('$round', '$name', 'REDMOND\sc-test$i');"
     }
     Db-Assert ((Json 'select public.quiz_get_round();').round.joined -eq 27) 'All 27 participants can join one shared lobby'
-    Must-Fail "select public.quiz_join_round('$round', 'Player 28');" '27 places' 'The shared round enforces its 27-player capacity'
+    Must-Fail "select public.quiz_join_round('$round', 'Player 28', 'REDMOND\sc-test28');" '27 places' 'The shared round enforces its 27-player capacity'
     $token = $players[0].memberToken
     Must-Fail "select public.quiz_save_answer('$token', 'q01', 0);" 'Wait for' 'Answers are rejected before the organizer starts'
     $start = Json "select public.quiz_admin_start_round('$admin', '$round');"
@@ -87,7 +93,9 @@ try {
     Must-Fail "select public.quiz_admin_create_round('$admin', $(Literal $nextQuestions)::jsonb);" 'round is running' 'Organizer cannot replace questions during an active timer'
     Must-Fail "select public.quiz_save_answer('$token', 'q99999', 0);" 'Invalid answer' 'Unassigned questions cannot be answered'
     Must-Fail "select public.quiz_save_answer('$token', 'q01', 4);" 'Invalid answer' 'Invalid choice indexes are rejected'
-    $hidden = Json "select public.quiz_leaderboard('$round');"
+    Must-Fail "select public.quiz_leaderboard('$round');" 'session expired' 'Anonymous callers cannot access the leaderboard before the deadline'
+    Must-Fail "select public.quiz_leaderboard('$round', '$token');" 'session expired' 'A participant token cannot be used as an organizer token'
+    $hidden = Json "select public.quiz_leaderboard('$round', '$admin');"
     Db-Assert (-not $hidden.published -and -not ($hidden.PSObject.Properties.Name -contains 'rows')) 'Leaderboard exposes no scores before the deadline'
     Must-Fail "select public.quiz_my_result('$token');" 'after the shared timer' 'Personal results are also locked before the deadline'
     foreach ($question in ($source | Select-Object -First 10)) {
@@ -103,12 +111,17 @@ try {
     }
     $null = Json "select public.quiz_submit_round('$token');"
     Must-Fail "select public.quiz_save_answer('$token', 'q01', 1);" 'already final' 'An early final submission cannot be changed'
-    Db-Assert (-not (Json "select public.quiz_leaderboard('$round');").published) 'Early completion does not publish scores ahead of everyone else'
+    Db-Assert (-not (Json "select public.quiz_leaderboard('$round', '$admin');").published) 'Early completion does not publish scores ahead of everyone else'
     $null = Sql "with t as materialized (select clock_timestamp() as at) update quiz_private.rounds set starts_at = t.at - interval '181 seconds', ends_at = t.at - interval '1 second' from t where id = '$round';" postgres
     Must-Fail "select public.quiz_save_answer('$second', 'q01', 0);" 'Time is up' 'The database rejects answers after the shared deadline'
-    Must-Fail "select public.quiz_join_round('$round', 'Late Arrival');" 'round has ended' 'Joining after the deadline is rejected'
-    $board = Json "select public.quiz_leaderboard('$round');"
-    Db-Assert ($board.published -and $board.rows.Count -eq 27) 'The deadline publishes all 27 registered participants together'
+    Must-Fail "select public.quiz_join_round('$round', 'Late Arrival', 'REDMOND\sc-late');" 'round has ended' 'Joining after the deadline is rejected'
+    Must-Fail "select public.quiz_leaderboard('$round');" 'session expired' 'Anonymous callers cannot access results even after the deadline'
+    Must-Fail "select public.quiz_leaderboard('$round', gen_random_uuid());" 'session expired' 'A forged organizer token cannot access published scores or IDs'
+    $status = Json "select public.quiz_round_status('$round');"
+    Db-Assert ($status.published -and @($status.PSObject.Properties.Name | Where-Object { $_ -notin @('roundId', 'endsAt', 'published', 'serverNow') }).Count -eq 0) 'Public finish status reveals no names, REDMOND IDs, scores, or answer records'
+    $board = Json "select public.quiz_leaderboard('$round', '$admin');"
+    Db-Assert ($board.published -and $board.rows.Count -eq 27) 'The deadline makes all 27 results available only to the organizer'
+    Db-Assert ($board.rows[0].redmondId -eq 'REDMOND\sc-test01') 'Organizer results include the recorded and normalized REDMOND ID'
     Db-Assert ($board.rows[0].score -eq 10 -and $board.rows[0].name -eq 'Test Pal 01') 'Server scoring ranks a fully correct participant first'
     $autoFinished = $board.rows | Where-Object name -eq 'Test Pal 02'
     Db-Assert ($autoFinished.score -eq 8 -and -not $autoFinished.submitted) 'Saved answers count even if the player never clicks Finish or closes the page'
@@ -120,9 +133,13 @@ try {
     Must-Fail 'select public.quiz_my_result(gen_random_uuid());' 'not found' 'An unknown participant token cannot retrieve a review'
     Must-Fail "select public.quiz_admin_create_round('$admin', $(Literal $firstQuestions)::jsonb);" 'replace all ten' 'A refreshed lobby must replace all ten prior questions'
     $next = Json "select public.quiz_admin_create_round('$admin', $(Literal $nextQuestions)::jsonb);"
-    Db-Assert ($next.id -ne $round -and (Json "select public.quiz_leaderboard('$round');").rows.Count -eq 27) 'A new lobby preserves the previous public leaderboard'
+    Db-Assert ($next.id -ne $round -and (Json "select public.quiz_leaderboard('$round', '$admin');").rows.Count -eq 27) 'A new lobby preserves the previous organizer-only leaderboard'
+    $null = Sql "update quiz_private.players set redmond_id = null where member_token = '$token';
+      create function public.quiz_leaderboard(uuid) returns jsonb language sql as 'select jsonb_build_object(''legacy'',true)';
+      create function public.quiz_join_round(uuid,text) returns jsonb language sql as 'select jsonb_build_object(''legacy'',true)';" postgres
     Install-Schema
-    Db-Assert ((Json "select public.quiz_leaderboard('$round');").rows.Count -eq 27) 'Re-running setup preserves existing results'
+    Db-Assert ((Json "select public.quiz_leaderboard('$round', '$admin');").rows.Count -eq 27) 'Re-running setup preserves existing results, including historical players without IDs'
+    Db-Assert ((Sql "select to_regprocedure('public.quiz_leaderboard(uuid)') is null and to_regprocedure('public.quiz_join_round(uuid,text)') is null;" postgres) -eq 't') 'Migration removes old public leaderboard and ID-optional join overloads'
     $newQuestions = @($source | Select-Object -Skip 360)
     $newScoringCorrect = $true
     for ($offset = 0; $offset -lt $newQuestions.Count; $offset += 10) {
@@ -135,17 +152,18 @@ try {
         }
         $payload = ConvertTo-Json -InputObject $batch -Depth 10 -Compress
         $batchRound = (Json "select public.quiz_admin_create_round('$admin', $(Literal $payload)::jsonb);").id
-        $batchToken = (Json "select public.quiz_join_round('$batchRound', 'Expanded topic tester');").memberToken
+        $batchToken = (Json "select public.quiz_join_round('$batchRound', 'Expanded topic tester', 'REDMOND\sc-expanded');").memberToken
         $null = Json "select public.quiz_admin_start_round('$admin', '$batchRound');"
         foreach ($question in $batch) {
             $null = Json "select public.quiz_save_answer('$batchToken', '$($question.id)', $($question.answer));"
         }
         $null = Sql "with t as materialized (select clock_timestamp() as at) update quiz_private.rounds set starts_at=t.at-interval '181 seconds', ends_at=t.at-interval '1 second' from t where id='$batchRound';" postgres
-        $batchBoard = Json "select public.quiz_leaderboard('$batchRound');"
+        $batchBoard = Json "select public.quiz_leaderboard('$batchRound', '$admin');"
         if (-not $batchBoard.published -or $batchBoard.rows[0].score -ne 10) { $newScoringCorrect = $false }
     }
     Db-Assert ($newQuestions.Count -eq 120 -and $newScoringCorrect) 'All 120 new-topic questions validate and score correctly on PostgreSQL with rotated choices'
     $null = Sql "select public.quiz_admin_logout('$admin');"
+    Must-Fail "select public.quiz_leaderboard('$round', '$admin');" 'session expired' 'Signing out revokes organizer leaderboard access'
     Must-Fail "select public.quiz_admin_status('$admin');" 'session expired' 'Organizer logout revokes the database session'
     Write-Host "All $script:databaseChecks shared-database checks passed."
 } finally {
