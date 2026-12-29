@@ -9,31 +9,86 @@
   <title>Your Friday finish — Patch Party</title>
   <link rel="icon" href="./wwwroot/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css?v=organizer-results-1">
+  <link rel="stylesheet" href="./finish.css?v=chaos-1">
   <script src="./supabase-config.js" defer></script>
   <script src="./shared-api.js" defer></script>
   <script src="./celebration.js" defer></script>
-  <script src="./finish.js?v=organizer-results-1" defer></script>
+  <script src="./finish.js?v=chaos-1" defer></script>
 </head>
-<body>
+<body class="finish-page">
+  <header class="finish-header">
+    <a class="brand-small" href="./" aria-label="Patch Party home">patch<span>party.</span></a>
+    <button id="finish-motion" class="motion-button" type="button" aria-pressed="false">Pause the wiggles</button>
+  </header>
   <main class="finish-main">
     <section id="finish-waiting" class="finish-waiting" aria-labelledby="finish-waiting-title">
-      <span class="eyebrow">YOUR PICKS ARE IN. TAKE A BREATHER.</span>
-      <h1 id="finish-waiting-title">One clock. The whole crew.</h1>
-      <strong id="finish-countdown" class="finish-countdown" aria-label="Time remaining">—</strong>
+      <span class="finish-kicker"><span aria-hidden="true">&#10022;</span> WELCOME TO THE POST-QUIZ CHILL ZONE</span>
+      <h1 id="finish-waiting-title">Brain.exe has<br><span>left the chat.</span></h1>
+      <p class="finish-intro">No more clicking. No more overthinking.<br>Just you, the crew, and this very dramatic clock.</p>
+      <div class="countdown-stage">
+        <span class="chaos-sticker sticker-yellow sticker-no-panic" aria-hidden="true">KEEP CALM-ish.</span>
+        <div class="clock-card" id="finish-clock-card">
+          <div class="clock-topline"><span class="clock-dot" aria-hidden="true"></span> ONE SHARED CLOCK. ZERO SPOILERS.</div>
+          <strong id="finish-countdown" class="finish-countdown" aria-label="Time remaining">—</strong>
+          <span class="clock-caption" id="finish-clock-caption">Time until the grand chai break</span>
+          <div class="finish-time-track" aria-hidden="true"><span id="finish-time-fill"></span></div>
+          <span class="clock-footnote">The clock is working. You are allowed not to.</span>
+        </div>
+        <div class="chai-sticker" aria-hidden="true">
+          <svg viewBox="0 0 160 170" focusable="false">
+            <path d="M56 40c-14-17 13-16 0-33M83 36c-12-15 13-15 2-29" fill="none" stroke="#7144d6" stroke-width="6" stroke-linecap="round"/>
+            <path d="M113 62h16c32 0 28 48-5 48h-13" fill="#ffdb75" stroke="#302542" stroke-width="6"/>
+            <path d="M22 56h98l-8 65c-3 31-73 31-79 0Z" fill="#ffdf81" stroke="#302542" stroke-width="6" stroke-linejoin="round"/>
+            <ellipse cx="71" cy="57" rx="49" ry="11" fill="#bb744b" stroke="#302542" stroke-width="6"/>
+            <path d="M39 81h25v13c0 12-25 12-25 0ZM77 81h25v13c0 12-25 12-25 0Z" fill="#302542"/>
+            <path d="M64 85h13M47 119q24 20 47-1" fill="none" stroke="#302542" stroke-width="5" stroke-linecap="round"/>
+            <ellipse cx="72" cy="157" rx="59" ry="7" fill="#302542" opacity=".12"/>
+          </svg>
+          <span>CHAI IS THE<br>REAL MVP.</span>
+        </div>
+        <span class="chaos-sticker sticker-pink sticker-buffering" aria-hidden="true">BRAIN<br>BUFFERING...</span>
+        <span class="doodle-spark spark-left" aria-hidden="true">&#10038;</span>
+        <span class="doodle-spark spark-right" aria-hidden="true">&#10022;</span>
+      </div>
+      <div class="banter-card">
+        <span class="banter-label">LIVE FROM YOUR LAST BRAIN CELL</span>
+        <p id="finish-banter" aria-live="polite">My brain has submitted a leave request. Approval pending.</p>
+        <button id="finish-next-thought" class="banter-button" type="button">Next random thought <span aria-hidden="true">&#8635;</span></button>
+      </div>
+      <div class="chill-checklist" aria-label="Your unofficial chill checklist">
+        <span><b aria-hidden="true">&#10003;</b> Shoulders: relaxed</span>
+        <span><b aria-hidden="true">&#10003;</b> Overthinking: uninstalled</span>
+        <span><b aria-hidden="true">&#10003;</b> Chai priority: critical</span>
+      </div>
       <p id="finish-note">Waiting for the shared deadline. No scores or spoilers yet.</p>
       <p id="finish-error" class="form-error" role="status"></p>
     </section>
     <section id="finish-thanks" class="finish-thanks" aria-labelledby="finish-title" hidden>
-      <span class="eyebrow">THAT'S A WRAP, TEAM!</span>
+      <span class="finish-kicker"><span aria-hidden="true">&#10022;</span> MISSION COMPLETE. CHAOS SUCCESSFULLY DEPLOYED.</span>
       <h1 id="finish-title" tabindex="-1">Thank you for your<br><span>valuable time!</span></h1>
-      <p>Three minutes. Ten picks. One awesome crew.</p>
-      <figure class="thank-you-picture">
-        <img id="thank-you-image" data-src="./assets/thank-you/thank-you-dog.jpg" width="736" height="736" alt="Happy dog with sparkles and the words thank you so much">
-      </figure>
-      <p class="finish-punchline" lang="hi-Latn">Quiz ho gaya, bhidu. Ab chai ka change request daalo!</p>
+      <p class="finish-intro">You came. You clicked. You survived the countdown.<br>Absolutely iconic behaviour.</p>
+      <div class="thanks-stage">
+        <span class="chaos-sticker sticker-yellow sticker-legend" aria-hidden="true">CERTIFIED<br>QUIZ LEGEND</span>
+        <figure class="thank-you-picture">
+          <img id="thank-you-image" data-src="./assets/thank-you/thank-you-dog.jpg" width="736" height="736" alt="Happy dog with sparkles and the words thank you so much">
+          <figcaption>Our Chief Happiness Officer approves this message.</figcaption>
+        </figure>
+        <span class="chaos-sticker sticker-mint sticker-vibes" aria-hidden="true">100%<br>GOOD VIBES<small>not your quiz score!</small></span>
+        <span class="thanks-speech" lang="hi-Latn">Bas bhidu.<br>Ab chai ho jaye?</span>
+        <span class="doodle-spark thanks-spark" aria-hidden="true">&#10038;</span>
+      </div>
+      <p class="finish-punchline" lang="hi-Latn">Quiz khatam. Tension khatam.<br>Chai aur samose ka deployment kab hai?</p>
+      <div class="finish-awards" aria-label="Just-for-fun celebration badges">
+        <span><b>LEGENDARY</b>Participation energy</span>
+        <span><b>ON LEAVE</b>Remaining brain cells</span>
+        <span><b>APPROVED</b>One well-earned break</span>
+      </div>
+      <button id="finish-encore" class="button button-purple encore-button" type="button">Deploy more confetti <span aria-hidden="true">&#10022;</span></button>
+      <p id="finish-encore-note" class="encore-note" aria-live="polite">No tickets. No restarts. Just good vibes.</p>
       <p class="finish-detail">Your saved answers are counted. Your organizer can view the team's results.</p>
       <div class="finish-actions"><a id="finish-leaderboard" class="button button-purple" href="./leaderboard.html" hidden>See the team's results →</a><a class="button button-outline" href="./">Back to the party</a></div>
     </section>
   </main>
+  <footer class="finish-footer">PATCH PARTY <span aria-hidden="true">&#10022;</span> SERIOUSLY UNSERIOUS. ALWAYS A TEAM.</footer>
 </body>
 </html>

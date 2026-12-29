@@ -10,7 +10,7 @@ if ($Serve) {
             $context = $server.GetContext()
             $relative = $context.Request.Url.AbsolutePath -replace '^/PatchParty/', ''
             if ($relative -eq '') { $relative = 'index.html' }
-            $allowed = @('index.html', 'leaderboard.html', 'finish.html', 'styles.css', 'shared-api.js', 'shared-quiz.js', 'leaderboard.js', 'finish.js', 'celebration.js', 'supabase-config.js', 'questions.json', 'wwwroot/styles.css', 'wwwroot/favicon.svg', 'assets/thank-you/thank-you-dog.jpg')
+            $allowed = @('index.html', 'leaderboard.html', 'finish.html', 'styles.css', 'finish.css', 'shared-api.js', 'shared-quiz.js', 'leaderboard.js', 'finish.js', 'celebration.js', 'supabase-config.js', 'questions.json', 'wwwroot/styles.css', 'wwwroot/favicon.svg', 'assets/thank-you/thank-you-dog.jpg')
             if ($context.Request.Url.AbsolutePath.StartsWith('/PatchParty/') -and $relative -in $allowed) {
                 $file = Join-Path $root ($relative.Replace('/', '\'))
                 $context.Response.ContentType = switch ([IO.Path]::GetExtension($file)) {
@@ -126,11 +126,25 @@ try {
         $null = Js "document.querySelector('#quiz-next').click()"
     }
     Wait-Js "location.pathname.endsWith('finish.html') && document.querySelector('#finish-countdown')?.textContent.includes(':')"
-    Browser-Assert (Js "!document.querySelector('#finish-waiting').hidden && document.querySelector('#finish-thanks').hidden && document.querySelector('#thank-you-image').getAttribute('src') === null && document.querySelectorAll('#board-rows, #answer-options').length === 0") 'Early submission shows only the countdown, with no scores, review, or thank-you image'
+    Browser-Assert (Js "!document.querySelector('#finish-waiting').hidden && document.querySelector('#finish-thanks').hidden && document.querySelector('#thank-you-image').getAttribute('src') === null && document.querySelectorAll('#board-rows, #answer-options').length === 0") 'Playful waiting screen keeps scores, review, and the thank-you image hidden'
     Browser-Assert (Js "document.querySelector('.celebration-burst') === null") 'No celebration happens before the shared deadline'
+    $null = Js "window.firstThought = document.querySelector('#finish-banter').textContent; document.querySelector('#finish-next-thought').click()"
+    Browser-Assert (Js "document.querySelector('#finish-banter').textContent !== window.firstThought && document.querySelector('#finish-thanks').hidden") 'Random-thought button changes the joke without revealing completion'
+    $null = Js "document.querySelector('#finish-motion').click()"
+    Browser-Assert (Js "document.querySelector('#finish-motion').getAttribute('aria-pressed') === 'true' && getComputedStyle(document.querySelector('.chai-sticker')).animationName === 'none'") 'Pause control stops sticker animations'
+    $null = Js "document.querySelector('#finish-motion').click()"
+    Browser-Assert (Js "getComputedStyle(document.querySelector('.chai-sticker')).animationName !== 'none'") 'Sticker animations can be resumed'
+    Screenshot 'chaos-countdown-desktop'
+    $null = Cdp 'Emulation.setDeviceMetricsOverride' @{ width = 320; height = 750; deviceScaleFactor = 1; mobile = $true }
+    Browser-Assert (Js "document.documentElement.scrollWidth <= innerWidth && document.querySelector('#finish-next-thought').getBoundingClientRect().width <= innerWidth") 'Sticker countdown and joke control fit narrow mobile screens'
+    Screenshot 'chaos-countdown-mobile'
+    $null = Cdp 'Emulation.setDeviceMetricsOverride' @{ width = 1440; height = 1150; deviceScaleFactor = 1; mobile = $false }
     $null = Cdp 'Page.reload'
     Wait-Js "document.querySelector('#finish-countdown')?.textContent.includes(':')"
-    Browser-Assert (Js "document.querySelector('#finish-thanks').hidden") 'Reloading retains the timer-only submission screen'
+    Browser-Assert (Js "document.querySelector('#finish-thanks').hidden") 'Reloading retains the waiting screen and server deadline gate'
+    $null = Js "var s = JSON.parse(localStorage.getItem('test-shared-state')); s.endsAt = new Date(Date.now() + 25000).toISOString(); localStorage.setItem('test-shared-state', JSON.stringify(s))"
+    Wait-Js "document.querySelector('#finish-clock-card').classList.contains('is-urgent')"
+    Browser-Assert (Js "document.querySelector('#finish-clock-caption').textContent.includes('Chai committee')") 'Final thirty seconds get a playful countdown cue'
     $null = Js "window.realDateNow = Date.now; Date.now = () => window.realDateNow() + 600000"
     Wait-Js "document.querySelector('#finish-countdown').textContent === '0:00'"
     Browser-Assert (Js "document.querySelector('#finish-thanks').hidden") 'A fast browser clock cannot bypass the server publication gate'
@@ -140,6 +154,17 @@ try {
     Browser-Assert (Js "document.querySelector('#finish-waiting').hidden && document.querySelector('#finish-title').textContent.includes('valuable time') && document.querySelectorAll('#board-rows').length === 0") 'Server deadline displays a thank-you and the exact supplied picture, not automatic scores'
     Screenshot 'team-thank-you'
     Browser-Assert (Js "document.querySelector('#finish-leaderboard').hidden && !window.fixtureCalls.includes('quiz_leaderboard')") 'Participant thank-you has no leaderboard link and never requests private results'
+    $null = Js "document.querySelector('#finish-encore').click()"
+    Browser-Assert (Js "document.querySelector('.celebration-burst') !== null && document.querySelector('#finish-encore-note').textContent.includes('Confetti deployed')") 'Thank-you encore button deploys a non-blocking celebration'
+    Wait-Js "document.querySelector('.celebration-burst') === null"
+    $null = Cdp 'Emulation.setEmulatedMedia' @{ features = @(@{ name = 'prefers-reduced-motion'; value = 'reduce' }) }
+    $null = Js "document.querySelector('#finish-encore').click()"
+    Browser-Assert (Js "document.querySelector('.celebration-burst') === null && getComputedStyle(document.querySelector('.sticker-legend')).animationName === 'none' && document.querySelector('#finish-encore-note').textContent.includes('stays chill')") 'Reduced motion keeps stickers and encore still without removing the fun'
+    $null = Cdp 'Emulation.setDeviceMetricsOverride' @{ width = 320; height = 750; deviceScaleFactor = 1; mobile = $true }
+    Browser-Assert (Js "document.documentElement.scrollWidth <= innerWidth && document.querySelector('#finish-encore').getBoundingClientRect().width <= innerWidth") 'Thank-you stickers, badges, and encore fit a narrow mobile screen'
+    Browser-Assert (Js "document.querySelector('.thanks-speech').getBoundingClientRect().top >= document.querySelector('.thank-you-picture figcaption').getBoundingClientRect().bottom") 'Mobile speech sticker stays clear of the picture caption'
+    $null = Cdp 'Emulation.setEmulatedMedia' @{ features = @(@{ name = 'prefers-reduced-motion'; value = 'no-preference' }) }
+    $null = Cdp 'Emulation.setDeviceMetricsOverride' @{ width = 1440; height = 1150; deviceScaleFactor = 1; mobile = $false }
     $null = Cdp 'Page.navigate' @{ url = ($base + 'leaderboard.html?round=11111111-1111-4111-8111-111111111111') }
     Wait-Js "document.readyState === 'complete' && document.querySelector('#board-status')?.textContent.includes('view or download')"
     Browser-Assert (Js "!document.querySelector('#board-access').hidden && document.querySelector('#board-published').hidden && !window.fixtureCalls.includes('quiz_leaderboard')") 'Direct leaderboard links require organizer sign-in without fetching results'

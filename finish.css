@@ -1,0 +1,113 @@
+.finish-page {
+  --party-ink: #302542;
+  background-color: #faf6ed;
+  background-image: radial-gradient(#7356ed20 1px, transparent 1px), radial-gradient(ellipse at 2% 20%, #ffdb7560, transparent 40%), radial-gradient(ellipse at 98% 70%, #f5a9c750, transparent 40%);
+  background-size: 22px 22px, auto, auto;
+  color: var(--party-ink);
+}
+.finish-header { max-width: 1100px; margin: auto; padding: 22px 28px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.finish-header .brand-small { font-size: 24px; }
+.motion-button { border: 1px solid #d6cce3; border-radius: 30px; background: #fff9; padding: 10px 14px; font-size: 11px; }
+.finish-page .finish-main { min-height: calc(100dvh - 135px); padding: 16px 28px 30px; }
+.finish-page .finish-waiting, .finish-page .finish-thanks { max-width: 900px; min-width: 0; }
+.finish-kicker { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 14px; border: 1px solid #d5c6e7; border-radius: 30px; background: #fff9; font-size: 9px; font-weight: 800; letter-spacing: 1.5px; line-height: 1.6; }
+.finish-kicker > span { color: #8246d7; font-size: 19px; line-height: 1; }
+.finish-page .finish-waiting h1, .finish-page .finish-thanks h1 { margin: 20px 0 12px; font-size: clamp(38px, 6vw, 66px); line-height: 1.04; letter-spacing: -2.6px; font-weight: 850; }
+.finish-page h1 > span { color: #8548d7; }
+.finish-page .finish-intro { color: #72617d; font-size: 14px; line-height: 1.8; margin: 0; }
+.countdown-stage { position: relative; max-width: 660px; margin: 38px auto 28px; padding: 8px 48px; }
+.clock-card { position: relative; border: 3px solid var(--party-ink); border-radius: 30px; padding: 25px 20px 21px; background: #7545de; color: white; box-shadow: 8px 9px 0 var(--party-ink); transform: rotate(-1.5deg); }
+.clock-topline { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 9px; font-weight: 750; letter-spacing: 1.3px; }
+.clock-dot { width: 7px; height: 7px; flex-shrink: 0; background: #c9ffa2; border-radius: 50%; box-shadow: 0 0 0 4px #c9ffa220; }
+.finish-page .finish-countdown { font-size: clamp(84px, 13vw, 142px); line-height: 1.1; color: #fff6cf; letter-spacing: -7px; margin: 12px 0 5px; text-shadow: 5px 5px 0 #402579; }
+.clock-caption { display: block; font-size: 12px; color: #f0e2ff; }
+.finish-time-track { max-width: 290px; height: 9px; margin: 20px auto 12px; background: #422780; border-radius: 10px; overflow: hidden; }
+.finish-time-track > span { display: block; height: 100%; width: var(--remaining, 100%); background: #d3ffb5; border-radius: inherit; transition: width 1s linear; }
+.clock-footnote { font-size: 10px; color: #ede0ff; }
+.clock-card.is-urgent { background: #a84c33; }
+.clock-card.is-urgent .finish-time-track > span { background: #ffe083; }
+.chaos-sticker { position: absolute; z-index: 1; display: grid; place-content: center; padding: 12px 17px; border: 3px solid var(--party-ink); box-shadow: 4px 4px 0 var(--party-ink); font-size: 13px; font-weight: 900; line-height: 1.25; letter-spacing: -.3px; transform: rotate(var(--tilt, 8deg)); animation: sticker-wiggle 4s ease-in-out infinite; }
+.sticker-yellow { background: #ffdf79; border-radius: 12px; }
+.sticker-pink { background: #f7a5c2; border-radius: 50%; }
+.sticker-mint { background: #b6f0cf; border-radius: 20px; }
+.sticker-no-panic { --tilt: -10deg; left: 3px; top: -13px; }
+.sticker-buffering { --tilt: 10deg; right: 4px; bottom: 4px; padding: 20px 15px; font-size: 12px; animation-delay: -1s; }
+.chai-sticker { position: absolute; z-index: 2; right: -24px; top: -47px; width: 135px; transform: rotate(12deg); animation: chai-bob 4.5s ease-in-out infinite; }
+.chai-sticker svg { display: block; width: 100%; filter: drop-shadow(3px 4px 0 #fff); }
+.chai-sticker > span { display: inline-block; margin-top: -6px; padding: 6px 12px; border: 2px solid var(--party-ink); border-radius: 7px; background: white; font-size: 10px; line-height: 1.2; font-weight: 900; }
+.doodle-spark { position: absolute; font-size: 48px; line-height: 1; color: #8e53d6; pointer-events: none; }
+.spark-left { bottom: 45px; left: -12px; transform: rotate(-15deg); }
+.spark-right { top: 120px; right: -35px; color: #d2772d; }
+.banter-card { max-width: 590px; margin: 28px auto 20px; padding: 20px 22px 15px; border: 2px dashed #bda7d7; border-radius: 18px; background: #fffaf3; }
+.banter-label { font-size: 8px; letter-spacing: 1.6px; font-weight: 800; color: #866599; }
+.banter-card p { margin: 10px 0 12px; min-height: 44px; display: grid; place-items: center; font-size: 16px; font-weight: 650; line-height: 1.5; }
+.banter-button { padding: 8px 12px; border: 0; border-radius: 20px; color: #7440b5; background: #eee2fc; font-size: 11px; font-weight: 650; }
+.banter-button > span { display: inline-block; font-size: 18px; vertical-align: middle; margin-left: 5px; }
+.chill-checklist { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; font-size: 10px; color: #685671; }
+.chill-checklist b { color: #3a775e; margin-right: 3px; }
+.finish-page #finish-note { margin: 19px 0 0; font-size: 11px; }
+.thanks-stage { position: relative; max-width: 620px; margin: 28px auto 22px; padding: 10px 68px; }
+.finish-page .thank-you-picture { margin: 0 auto; max-width: 350px; padding: 10px 10px 0; overflow: visible; border: 2px solid var(--party-ink); border-radius: 5px; background: white; box-shadow: 7px 8px 0 #d9c8ed; transform: rotate(-3deg); }
+.finish-page .thank-you-picture img { border-radius: 2px; }
+.thank-you-picture figcaption { padding: 12px 4px; font-size: 10px; line-height: 1.5; font-weight: 650; }
+.sticker-legend { --tilt: -12deg; left: 0; top: 2px; }
+.sticker-vibes { --tilt: 12deg; right: -4px; top: 54px; padding: 18px 12px; font-size: 17px; animation-delay: -2s; }
+.sticker-vibes small { display: block; font-size: 8px; margin-top: 6px; font-weight: 650; letter-spacing: 0; }
+.thanks-speech { position: absolute; right: 0; bottom: 20px; padding: 14px 18px; border: 2px solid var(--party-ink); border-radius: 18px 18px 18px 0; background: #f4a8c6; font-size: 15px; font-weight: 800; transform: rotate(7deg); box-shadow: 4px 4px 0 var(--party-ink); }
+.thanks-spark { bottom: 35px; left: 9px; color: #c27928; font-size: 60px; }
+.finish-page .finish-thanks .finish-punchline { font-size: 19px; font-weight: 800; color: #7541ac; line-height: 1.5; margin: 22px 0; }
+.finish-awards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; max-width: 600px; margin: 0 auto 23px; }
+.finish-awards > span { padding: 15px 8px; background: #fffaf4; border: 1px solid #dccbe7; border-radius: 14px; font-size: 10px; line-height: 1.6; color: #74607c; }
+.finish-awards b { display: block; color: #6d4296; font-size: 12px; letter-spacing: .5px; }
+.finish-page .encore-button { border: 2px solid var(--party-ink); box-shadow: 4px 4px 0 var(--party-ink); padding: 14px 22px; font-size: 13px; }
+.finish-page .encore-note { font-size: 10px; margin: 13px 0 22px; min-height: 18px; color: #765a88; }
+.finish-page .finish-detail { margin-top: 20px; max-width: 470px; margin-left: auto; margin-right: auto; }
+.finish-page .finish-actions { margin-top: 14px; }
+.finish-footer { padding: 0 20px 22px; text-align: center; color: #816a8d; font-size: 8px; line-height: 1.7; letter-spacing: 1.3px; }
+.finish-footer > span { margin: 0 8px; color: #9c68c8; }
+@keyframes sticker-wiggle { 0%, 100% { transform: translateY(0) rotate(var(--tilt, 8deg)); } 50% { transform: translateY(-5px) rotate(calc(var(--tilt, 8deg) + 3deg)); } }
+@keyframes chai-bob { 0%, 100% { transform: translateY(0) rotate(12deg); } 50% { transform: translateY(-7px) rotate(8deg); } }
+.finish-still *, .finish-still *::before, .finish-still *::after { animation: none !important; transition: none !important; }
+.finish-still .celebration-burst { display: none; }
+@media (max-width: 600px) {
+  .finish-header { padding: 18px; }
+  .finish-header .brand-small { font-size: 21px; }
+  .motion-button { font-size: 10px; padding: 9px 11px; }
+  .finish-page .finish-main { padding: 12px 18px 28px; }
+  .finish-kicker { font-size: 7px; padding: 8px 10px; letter-spacing: .8px; }
+  .finish-page .finish-waiting h1, .finish-page .finish-thanks h1 { font-size: clamp(35px, 8.5vw, 49px); letter-spacing: -1.7px; }
+  .finish-page .finish-intro { font-size: 12px; }
+  .countdown-stage { margin-top: 90px; padding: 8px 10px; }
+  .clock-card { padding: 26px 12px 20px; border-radius: 23px; box-shadow: 5px 6px 0 var(--party-ink); }
+  .clock-topline { font-size: 7px; gap: 6px; letter-spacing: .7px; }
+  .finish-page .finish-countdown { font-size: 94px; letter-spacing: -5px; margin-top: 17px; }
+  .clock-caption { font-size: 10px; }
+  .clock-footnote { display: block; max-width: 165px; text-align: left; font-size: 8px; line-height: 1.5; }
+  .finish-time-track { max-width: 190px; }
+  .sticker-no-panic { left: 0; top: -12px; font-size: 10px; padding: 9px 12px; }
+  .sticker-buffering { right: 0; bottom: -7px; font-size: 9px; padding: 14px 10px; }
+  .chai-sticker { right: 3px; top: -82px; width: 68px; }
+  .chai-sticker > span { font-size: 7px; padding: 4px 7px; }
+  .spark-left { left: -7px; bottom: 30px; font-size: 28px; }
+  .spark-right { display: none; }
+  .banter-card { margin-top: 30px; padding: 17px 15px 13px; }
+  .banter-label { font-size: 7px; letter-spacing: 1px; }
+  .banter-card p { font-size: 14px; min-height: 63px; }
+  .chill-checklist { gap: 8px 12px; font-size: 9px; }
+  .thanks-stage { padding: 20px 22px 30px; margin-top: 25px; }
+  .finish-page .thank-you-picture { max-width: 310px; padding: 7px 7px 0; }
+  .thank-you-picture figcaption { padding: 10px 2px; font-size: 8px; }
+  .sticker-legend { top: -1px; left: 0; font-size: 10px; padding: 10px 12px; }
+  .sticker-vibes { right: -2px; top: 53px; padding: 12px 8px; font-size: 12px; border-width: 2px; }
+  .sticker-vibes small { font-size: 6px; max-width: 75px; }
+  .thanks-speech { position: relative; display: table; right: auto; bottom: auto; margin: 18px 0 0 auto; padding: 10px 13px; font-size: 12px; }
+  .thanks-spark { bottom: 0; left: 0; font-size: 41px; }
+  .finish-page .finish-thanks .finish-punchline { font-size: 16px; margin-top: 13px; }
+  .finish-awards { gap: 7px; }
+  .finish-awards > span { padding: 12px 5px; font-size: 8px; }
+  .finish-awards b { font-size: 10px; letter-spacing: 0; }
+  .finish-page .finish-actions .button { width: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .finish-page *, .finish-page *::before, .finish-page *::after { animation: none !important; transition: none !important; }
+}
