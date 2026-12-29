@@ -38,7 +38,16 @@
       if (!state.adminValid || args.p_admin_token !== "33333333-3333-4333-8333-333333333333") {
         return new Response(JSON.stringify({ message: "Organizer session expired. Please sign in again." }), { status: 400 });
       }
-      result = { usedIds: [], previousIds: [], rounds: [] };
+      result = { usedIds: [], previousIds: [], rounds: [],
+        email: { recipient: state.emailRecipient || null, enabled: Boolean(state.emailEnabled) },
+        emailDelivery: state.emailDelivery || null };
+    } else if (name === "quiz_admin_set_email" || name === "quiz_admin_queue_email") {
+      if (!state.adminValid || args.p_admin_token !== "33333333-3333-4333-8333-333333333333") {
+        return new Response(JSON.stringify({ message: "Organizer session expired. Please sign in again." }), { status: 400 });
+      }
+      if (name === "quiz_admin_set_email") state.emailRecipient = args.p_email;
+      else state.emailDelivery = { roundId: id, status: "pending" };
+      result = { status: state.emailDelivery?.status };
     } else if (name === "quiz_admin_logout") {
       state.adminValid = false;
       result = null;

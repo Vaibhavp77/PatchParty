@@ -106,6 +106,10 @@ try {
     $null = Js "document.querySelector('#organizer-open').click(); document.querySelector('#organizer-password').value = 'browser-only-fixture'; document.querySelector('#organizer-form').requestSubmit(document.querySelector('#organizer-form button[type=submit]'))"
     Wait-Js "!document.querySelector('#organizer-controls').hidden"
     Browser-Assert (Js "[...document.querySelectorAll('[data-organizer-only]')].every(e => !e.hidden)") 'Verified organizer login reveals leaderboard links'
+    Browser-Assert (Js "document.querySelector('#results-email').type === 'email' && document.querySelector('#results-email').required && document.querySelector('#results-email-status').textContent.includes('setup pending')") 'Organizer receives a required recipient field and an honest disconnected-service status'
+    $null = Js "document.querySelector('#results-email').value='manager@example.com'; document.querySelector('#results-email-form').requestSubmit(document.querySelector('#results-email-form button'))"
+    Wait-Js "JSON.parse(localStorage.getItem('test-shared-state')).emailRecipient === 'manager@example.com' && !document.querySelector('#results-email-form button').disabled"
+    Browser-Assert (Js "document.querySelector('#email-results').disabled") 'Saving the recipient alone does not claim that results were emailed'
     $null = Js "document.querySelector('#start-round').click()"
     Wait-Js "document.querySelector('#quiz-dialog').open"
     Browser-Assert (Js "document.querySelector('#quiz-timer').textContent.startsWith('2:') || document.querySelector('#quiz-timer').textContent === '3:00'") 'Organizer start opens the shared countdown'
@@ -180,6 +184,15 @@ try {
     Wait-Js "location.pathname.endsWith('finish.html') && document.querySelector('#finish-thanks')?.hidden === false"
     Browser-Assert (Js "document.documentElement.scrollWidth <= innerWidth") 'An unfinished quiz reaches the same thank-you at expiry and fits on mobile'
     Screenshot 'team-thank-you-mobile'
+    $null = Cdp 'Page.navigate' @{ url = $base }
+    Wait-Js "document.querySelector('#edition')?.textContent.includes('COMPLETE')"
+    $null = Js "var s=JSON.parse(localStorage.getItem('test-shared-state')); s.emailEnabled=true; localStorage.setItem('test-shared-state',JSON.stringify(s)); document.querySelector('#organizer-open').click(); document.querySelector('#organizer-password').value='browser-only-fixture'; document.querySelector('#organizer-form').requestSubmit(document.querySelector('#organizer-form button'))"
+    Wait-Js "!document.querySelector('#organizer-controls').hidden && !document.querySelector('#email-results').disabled"
+    Browser-Assert (Js "document.querySelector('#results-email').value === 'manager@example.com' && document.querySelector('#organizer-dialog').scrollWidth <= document.querySelector('#organizer-dialog').clientWidth") 'Private recipient resumes for the organizer and email controls fit on mobile'
+    $null = Js "document.querySelector('#email-results').click()"
+    Wait-Js "document.querySelector('#results-email-status').textContent.includes('queued')"
+    Browser-Assert (Js "document.querySelector('#email-results').disabled && document.querySelector('#results-email-status').textContent.includes('after the shared deadline')") 'Completed results queue once, without pretending the email is already sent'
+    Screenshot 'organizer-email-mobile'
     $null = Cdp 'Page.navigate' @{ url = ($base + 'finish.html') }
     Wait-Js "document.querySelector('#finish-error')?.textContent.includes('Open this page from your quiz round')"
     Browser-Assert (Js "document.querySelector('#finish-thanks').hidden && !document.querySelector('#thank-you-image').hasAttribute('src')") 'A missing round never fabricates completion or displays the meme'

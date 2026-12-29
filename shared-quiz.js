@@ -11,6 +11,10 @@
   let token = null;
   let organizerToken = api.adminToken();
   let organizerVerified = false;
+  let emailSettings = { recipient: null, enabled: false };
+  let emailDelivery = null;
+  let emailBusy = false;
+  let lastEmailRefresh = 0;
   let quiz;
   let saving = false;
   let polling = false;
@@ -99,6 +103,10 @@
       }
       if (round?.status === "ended" && quiz && !quiz.practice) goToFinish();
       if ($("#organizer-controls").hidden === false) paintOrganizer();
+      if (organizerVerified && $("#organizer-dialog").open && Date.now() - lastEmailRefresh > 5000) {
+        lastEmailRefresh = Date.now();
+        await organizerStatus();
+      }
     } finally { polling = false; }
   }
 
@@ -257,6 +265,8 @@
 
   async function organizerStatus() {
     const status = await api.rpc("quiz_admin_status", { p_admin_token: organizerToken });
+    emailSettings = status.email || { recipient: null, enabled: false };
+    emailDelivery = status.emailDelivery;
     organizerVerified = true;
     document.querySelectorAll("[data-organizer-only]").forEach((link) => { link.hidden = false; });
     $("#organizer-form").hidden = true;
@@ -269,6 +279,17 @@
     $("#organizer-summary").textContent = round ? `${round.joined} of 27 participants registered · ${round.status === "lobby" ? "lobby open" : round.status === "active" ? "round running" : "round ended"}` : "Create a lobby for participants to join.";
     $("#new-round").disabled = !bank.length || round?.status === "active";
     $("#start-round").disabled = !round || round.status !== "lobby" || round.joined === 0;
+    if (document.activeElement !== $("#results-email")) $("#results-email").value = emailSettings.recipient || "";
+    const delivery = emailDelivery?.roundId === round?.id ? emailDelivery : null;
+    $("#email-results").disabled = emailBusy || !emailSettings.enabled || !emailSettings.recipient || round?.status !== "ended" || Boolean(delivery);
+    $("#results-email-status").textContent = !emailSettings.enabled
+      ? "Email service setup pending. A saved recipient alone does not send mail."
+      : !emailSettings.recipient ? "Save a recipient before starting the round."
+      : delivery?.status === "sent" ? `Email accepted by the service at ${new Date(delivery.sentAt).toLocaleTimeString()}.`
+      : delivery?.status === "failed" ? `Email needs attention: ${delivery.error || "Check the email service."}`
+      : delivery?.status === "sending" ? "Sending the results email…"
+      : delivery?.status === "pending" ? "Results email queued. It sends only after the shared deadline."
+      : `Automatic email ready for ${emailSettings.recipient}. New rounds send after the deadline, even with this tab closed.`;
   }
   $("#organizer-open").addEventListener("click", async () => {
     $("#organizer-error").textContent = "";
@@ -323,6 +344,29 @@
     } catch (error) { $("#organizer-error").textContent = error.message; }
     finally { paintOrganizer(); }
   });
+  $("#results-email-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    emailBusy = true;
+    event.submitter.disabled = true;
+    $("#organizer-error").textContent = "";
+    try {
+      await api.rpc("quiz_admin_set_email", { p_admin_token: organizerToken, p_email: $("#results-email").value.trim() });
+      await organizerStatus();
+      toast("Results recipient saved privately.");
+    } catch (error) { $("#organizer-error").textContent = error.message; }
+    finally { emailBusy = false; event.submitter.disabled = false; paintOrganizer(); }
+  });
+  $("#email-results").addEventListener("click", async () => {
+    emailBusy = true;
+    paintOrganizer();
+    $("#organizer-error").textContent = "";
+    try {
+      await api.rpc("quiz_admin_queue_email", { p_admin_token: organizerToken, p_round_id: round.id });
+      await organizerStatus();
+      toast("Results email queued for the server scheduler.");
+    } catch (error) { $("#organizer-error").textContent = error.message; }
+    finally { emailBusy = false; paintOrganizer(); }
+  });
   $("#organizer-logout").addEventListener("click", async () => {
     try { await api.rpc("quiz_admin_logout", { p_admin_token: organizerToken }); }
     catch (error) { $("#organizer-error").textContent = error.message; return; }
@@ -332,6 +376,10 @@
   function clearOrganizer() {
     organizerToken = null;
     organizerVerified = false;
+    emailSettings = { recipient: null, enabled: false };
+    emailDelivery = null;
+    $("#results-email").value = "";
+    $("#results-email-status").textContent = "";
     api.storeAdmin(null);
     document.querySelectorAll("[data-organizer-only]").forEach((link) => { link.hidden = true; });
     $("#organizer-form").hidden = false;

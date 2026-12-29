@@ -62,6 +62,13 @@ try {
     Db-Assert ((Json "select public.quiz_admin_login('wrong');").error -match 'not correct') 'Incorrect organizer password is rejected'
     $admin = (Json "select public.quiz_admin_login('local-test-password-not-for-production');").token
     Db-Assert ([bool]$admin) 'Organizer can obtain a server-side session'
+    Must-Fail "select public.quiz_admin_set_email(gen_random_uuid(), 'manager@example.com');" 'session expired' 'Only organizers can change the email recipient'
+    Must-Fail "select public.quiz_admin_set_email('$admin', 'invalid');" 'valid recipient' 'Invalid email recipients are rejected'
+    $emailConfig = Json "select public.quiz_admin_set_email('$admin', 'manager@example.com');"
+    Db-Assert ($emailConfig.email.recipient -eq 'manager@example.com' -and -not $emailConfig.email.enabled) 'Recipient is saved privately without falsely enabling an unconnected email service'
+    Must-Fail 'select * from quiz_private.email_settings;' 'permission denied' 'Participants cannot read the manager email address'
+    Must-Fail 'select public.quiz_email_claim();' 'permission denied' 'Public callers cannot claim private results for email'
+    $null = Sql 'update quiz_private.email_settings set enabled = true where singleton;' postgres
     $source = @(Get-Content (Join-Path $root 'questions.json') -Raw | ConvertFrom-Json)
     $firstQuestions = ConvertTo-Json -InputObject @($source | Select-Object -First 10) -Depth 10 -Compress
     $nextQuestions = ConvertTo-Json -InputObject @($source | Select-Object -Skip 10 -First 10) -Depth 10 -Compress
@@ -88,6 +95,8 @@ try {
     Must-Fail "select public.quiz_save_answer('$token', 'q01', 0);" 'Wait for' 'Answers are rejected before the organizer starts'
     $start = Json "select public.quiz_admin_start_round('$admin', '$round');"
     Db-Assert (([datetimeoffset]$start.endsAt - [datetimeoffset]$start.startsAt).TotalSeconds -eq 180) 'All players share an exact 180-second server deadline'
+    Db-Assert ($null -eq (Json 'select public.quiz_email_claim();' service_role)) 'Automatic delivery cannot claim results before the shared deadline'
+    Must-Fail "select public.quiz_admin_queue_email('$admin', '$round');" 'after the shared deadline' 'Manual email cannot bypass the shared deadline either'
     $active = Json "select public.quiz_get_round('$token');"
     Db-Assert ($active.round.questions.Count -eq 10 -and -not ($active.round.questions[0].PSObject.Properties.Name -contains 'answer')) 'Active round returns questions without the database answer key'
     Must-Fail "select public.quiz_admin_create_round('$admin', $(Literal $nextQuestions)::jsonb);" 'round is running' 'Organizer cannot replace questions during an active timer'
@@ -131,6 +140,21 @@ try {
     $mine = Json "select public.quiz_my_result('$token');"
     Db-Assert ($mine.questions.Count -eq 10 -and $mine.answers.q01 -eq $source[0].answer) 'A participant can review their own answers after the deadline'
     Must-Fail 'select public.quiz_my_result(gen_random_uuid());' 'not found' 'An unknown participant token cannot retrieve a review'
+    $emailJob = Json 'select public.quiz_email_claim();' service_role
+    Db-Assert ($emailJob.roundId -eq $round -and $emailJob.recipient -eq 'manager@example.com' -and
+        $emailJob.board.rows.Count -eq 27 -and $emailJob.questions.Count -eq 10 -and $emailJob.players.Count -eq 27) 'Deadline automatically queues a complete manager report, including unfinished participants and all recorded answers'
+    Db-Assert ($null -eq (Json 'select public.quiz_email_claim();' service_role)) 'Concurrent scheduler calls cannot claim the same delivery'
+    Must-Fail "select public.quiz_email_complete('$round', '$($emailJob.claimToken)', 'sent', 'fake-message');" 'permission denied' 'Participants cannot forge an email-sent status'
+    $null = Sql "select public.quiz_email_complete('$round', gen_random_uuid(), 'sent', 'fake-message');" service_role
+    Db-Assert ((Json "select public.quiz_admin_status('$admin');").emailDelivery.status -eq 'sending') 'A stale acknowledgement cannot alter the current email claim'
+    $null = Sql "select public.quiz_email_complete('$round', '$($emailJob.claimToken)', 'retry', null, 'Temporary provider error');" service_role
+    Db-Assert ($null -eq (Json 'select public.quiz_email_claim();' service_role)) 'Temporary email failures respect retry backoff'
+    $null = Sql "update quiz_private.email_deliveries set next_attempt_at = clock_timestamp() - interval '1 second' where round_id = '$round';" postgres
+    $retryJob = Json 'select public.quiz_email_claim();' service_role
+    Db-Assert ($retryJob.roundId -eq $round -and $retryJob.claimToken -ne $emailJob.claimToken) 'Retry retains the same round identity and obtains a fresh claim'
+    $null = Sql "select public.quiz_email_complete('$round', '$($retryJob.claimToken)', 'sent', 'test-accepted-message');" service_role
+    Db-Assert ((Json "select public.quiz_admin_queue_email('$admin', '$round');").status -eq 'sent' -and
+        $null -eq (Json 'select public.quiz_email_claim();' service_role)) 'Accepted results emails cannot be queued or sent twice'
     Must-Fail "select public.quiz_admin_create_round('$admin', $(Literal $firstQuestions)::jsonb);" 'replace all ten' 'A refreshed lobby must replace all ten prior questions'
     $next = Json "select public.quiz_admin_create_round('$admin', $(Literal $nextQuestions)::jsonb);"
     Db-Assert ($next.id -ne $round -and (Json "select public.quiz_leaderboard('$round', '$admin');").rows.Count -eq 27) 'A new lobby preserves the previous organizer-only leaderboard'

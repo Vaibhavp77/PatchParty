@@ -41,6 +41,27 @@ create unique index if not exists quiz_player_redmond_ids
   on quiz_private.players(round_id, lower(redmond_id)) where redmond_id is not null;
 create index if not exists quiz_player_rounds on quiz_private.players(round_id);
 create index if not exists quiz_round_order on quiz_private.rounds(created_at desc);
+create table if not exists quiz_private.email_settings (
+  singleton boolean primary key default true check (singleton),
+  recipient text,
+  enabled boolean not null default false
+);
+insert into quiz_private.email_settings(singleton) values (true) on conflict do nothing;
+create table if not exists quiz_private.email_deliveries (
+  round_id uuid primary key references quiz_private.rounds(id),
+  recipient text not null,
+  status text not null default 'pending' check (status in ('pending', 'sending', 'sent', 'failed')),
+  attempts integer not null default 0,
+  claim_token uuid,
+  first_attempt_at timestamptz,
+  claimed_at timestamptz,
+  next_attempt_at timestamptz not null default clock_timestamp(),
+  sent_at timestamptz,
+  message_id text,
+  error text
+);
+alter table quiz_private.email_settings enable row level security;
+alter table quiz_private.email_deliveries enable row level security;
 alter table quiz_private.settings enable row level security;
 alter table quiz_private.admin_sessions enable row level security;
 alter table quiz_private.login_attempts enable row level security;
@@ -117,6 +138,10 @@ begin
       from quiz_private.rounds r cross join lateral jsonb_array_elements(r.questions) q), '[]'::jsonb),
     'previousIds', coalesce((select jsonb_agg(q->>'id') from jsonb_array_elements(
       (select questions from quiz_private.rounds order by created_at desc limit 1)) q), '[]'::jsonb),
+    'email', (select jsonb_build_object('recipient', recipient, 'enabled', enabled)
+      from quiz_private.email_settings where singleton),
+    'emailDelivery', (select jsonb_build_object('roundId', round_id, 'status', status, 'sentAt', sent_at, 'error', error)
+      from quiz_private.email_deliveries where round_id = (select id from quiz_private.rounds order by created_at desc limit 1)),
     'serverNow', clock_timestamp()
   );
 end;
@@ -178,6 +203,9 @@ begin
   end if;
   v_start := clock_timestamp();
   update quiz_private.rounds set starts_at = v_start, ends_at = v_start + interval '3 minutes' where id = p_round_id;
+  insert into quiz_private.email_deliveries(round_id, recipient)
+    select p_round_id, recipient from quiz_private.email_settings where singleton and enabled and recipient is not null
+    on conflict do nothing;
   return jsonb_build_object('startsAt', v_start, 'endsAt', v_start + interval '3 minutes', 'serverNow', clock_timestamp());
 end;
 $$;
@@ -283,12 +311,10 @@ begin
 end;
 $$;
 
-drop function if exists public.quiz_leaderboard(uuid);
-create or replace function public.quiz_leaderboard(p_round_id uuid default null, p_admin_token uuid default null)
+create or replace function quiz_private.round_results(p_round_id uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v_round quiz_private.rounds; v_now timestamptz; v_rows jsonb;
 begin
-  perform quiz_private.check_admin(p_admin_token);
   if p_round_id is null then
     select * into v_round from quiz_private.rounds order by created_at desc limit 1;
   else select * into v_round from quiz_private.rounds where id = p_round_id; end if;
@@ -317,6 +343,102 @@ begin
     'serverNow', v_now, 'rows', v_rows);
 end;
 $$;
+revoke all on function quiz_private.round_results(uuid) from public, anon, authenticated;
+
+drop function if exists public.quiz_leaderboard(uuid);
+create or replace function public.quiz_leaderboard(p_round_id uuid default null, p_admin_token uuid default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+begin
+  perform quiz_private.check_admin(p_admin_token);
+  return quiz_private.round_results(p_round_id);
+end;
+$$;
+
+create or replace function public.quiz_admin_set_email(p_admin_token uuid, p_email text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_round quiz_private.rounds;
+begin
+  perform quiz_private.check_admin(p_admin_token);
+  if p_email is null or char_length(btrim(p_email)) > 254 or
+     btrim(p_email) !~ '^[A-Za-z0-9.!#$%&''*+/=?^_`{|}~-]+@[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+$' then
+    raise exception 'Enter a valid recipient email address.';
+  end if;
+  update quiz_private.email_settings set recipient = btrim(p_email) where singleton;
+  select * into v_round from quiz_private.rounds order by created_at desc limit 1;
+  if v_round.ends_at > clock_timestamp() then
+    insert into quiz_private.email_deliveries(round_id, recipient)
+      select v_round.id, recipient from quiz_private.email_settings where singleton and enabled
+      on conflict (round_id) do update set recipient = excluded.recipient
+        where quiz_private.email_deliveries.status = 'pending' and quiz_private.email_deliveries.attempts = 0;
+  end if;
+  return public.quiz_admin_status(p_admin_token);
+end;
+$$;
+
+create or replace function public.quiz_admin_queue_email(p_admin_token uuid, p_round_id uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_round quiz_private.rounds; v_settings quiz_private.email_settings;
+begin
+  perform quiz_private.check_admin(p_admin_token);
+  select * into v_settings from quiz_private.email_settings where singleton;
+  if not v_settings.enabled then raise exception 'Connect the email service before sending results.'; end if;
+  if v_settings.recipient is null then raise exception 'Save a recipient email address first.'; end if;
+  select * into v_round from quiz_private.rounds where id = p_round_id;
+  if not found or v_round.ends_at is null or v_round.ends_at > clock_timestamp() then
+    raise exception 'Email results are available only after the shared deadline.';
+  end if;
+  insert into quiz_private.email_deliveries(round_id, recipient)
+    values (p_round_id, v_settings.recipient) on conflict do nothing;
+  return jsonb_build_object('status', (select status from quiz_private.email_deliveries where round_id = p_round_id));
+end;
+$$;
+
+create or replace function public.quiz_email_claim()
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_job quiz_private.email_deliveries; v_round quiz_private.rounds;
+begin
+  if not exists (select 1 from quiz_private.email_settings where singleton and enabled) then return null; end if;
+  update quiz_private.email_deliveries set status = 'failed', error = 'Delivery confirmation needs review in the email service.'
+    where status in ('sending', 'pending') and first_attempt_at < clock_timestamp() - interval '20 minutes';
+  select d.* into v_job from quiz_private.email_deliveries d
+    join quiz_private.rounds r on r.id = d.round_id
+    where r.ends_at <= clock_timestamp() and d.attempts < 3 and
+      ((d.status = 'pending' and d.next_attempt_at <= clock_timestamp()) or
+       (d.status = 'sending' and d.claimed_at < clock_timestamp() - interval '3 minutes'))
+    order by r.ends_at limit 1 for update of d skip locked;
+  if not found then return null; end if;
+  update quiz_private.email_deliveries set status = 'sending', attempts = attempts + 1,
+    claim_token = gen_random_uuid(), claimed_at = clock_timestamp(),
+    first_attempt_at = coalesce(first_attempt_at, clock_timestamp()), error = null
+    where round_id = v_job.round_id returning * into v_job;
+  select * into v_round from quiz_private.rounds where id = v_job.round_id;
+  return jsonb_build_object('roundId', v_job.round_id, 'claimToken', v_job.claim_token,
+    'recipient', v_job.recipient, 'board', quiz_private.round_results(v_job.round_id),
+    'questions', v_round.questions,
+    'players', coalesce((select jsonb_agg(jsonb_build_object('name', name, 'redmondId', redmond_id, 'answers', answers))
+      from quiz_private.players where round_id = v_job.round_id), '[]'::jsonb));
+end;
+$$;
+
+create or replace function public.quiz_email_complete(p_round_id uuid, p_claim_token uuid,
+  p_state text, p_message_id text default null, p_error text default null)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if p_state not in ('sent', 'retry', 'failed') or p_state is null then raise exception 'Invalid email outcome.'; end if;
+  update quiz_private.email_deliveries set
+    status = case when p_state = 'retry' then case when attempts < 3 then 'pending' else 'failed' end else p_state end,
+    next_attempt_at = clock_timestamp() + interval '2 minutes',
+    sent_at = case when p_state = 'sent' then clock_timestamp() else null end,
+    message_id = p_message_id, error = left(p_error, 300)
+    where round_id = p_round_id and claim_token = p_claim_token and status = 'sending';
+end;
+$$;
+revoke all on function public.quiz_email_claim() from public, anon, authenticated;
+revoke all on function public.quiz_email_complete(uuid, uuid, text, text, text) from public, anon, authenticated;
+grant execute on function public.quiz_email_claim(), public.quiz_email_complete(uuid, uuid, text, text, text) to service_role;
+revoke all on function public.quiz_admin_set_email(uuid, text) from public;
+revoke all on function public.quiz_admin_queue_email(uuid, uuid) from public;
+grant execute on function public.quiz_admin_set_email(uuid, text), public.quiz_admin_queue_email(uuid, uuid) to anon, authenticated;
 
 create or replace function public.quiz_my_result(p_member_token uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$

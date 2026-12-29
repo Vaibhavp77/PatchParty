@@ -2,7 +2,7 @@
 
 A lively ConfigMgr/MECM team quiz: **480 easy questions**, ten per round, one shared three-minute countdown, and a separate team leaderboard. Colorful visuals and brief celebrations keep it light. A supplied thank-you meme appears only on the finish page after the shared deadline. Celebrations respect reduced-motion preferences.
 
-The website is static HTML/CSS/JavaScript on **GitHub Pages**. Shared answers and authoritative deadlines use **Supabase Free** PostgreSQL. No Azure subscription, paid workers, Edge Functions, or scheduled jobs are required. Shared play does not work until a Supabase project is connected.
+The website is static HTML/CSS/JavaScript on **GitHub Pages**. Shared answers and authoritative deadlines use **Supabase Free** PostgreSQL. Optional automatic results email uses a Supabase Edge Function, a database cron job, and Brevo Free. No Azure subscription or paid upgrade is required. Shared play does not work until a Supabase project is connected.
 
 ## Connect Supabase
 
@@ -48,9 +48,38 @@ Use an HTTP server such as VS Code Live Server to preview locally. Opening the H
 5. At the deadline, the database stops accepting answers. Open quizzes also redirect to the finish page. It shows a funny thank-you and the organizer-supplied picture only after the server confirms completion. The public finish-status RPC returns only the round ID, deadline, completion flag, and server time: no names, IDs, scores, or answers.
 6. **Only a password-authenticated organizer** can open the leaderboard, view names, REDMOND IDs, ranks, scores, number answered and finish status, or download the CSV. A direct leaderboard URL shows organizer sign-in. The backend checks the organizer session on every results request, including archived rounds. Signing out or session expiry removes displayed results. Equal scores share a rank; unanswered questions score zero. Closed tabs contribute their already-saved answers.
 
-Create a new lobby each Friday; starting a round is deliberately an organizer action, not an unattended weekly timer. Old round-specific leaderboards remain available to authenticated organizers after refresh. Nothing automatically emails a manager; the manager signs in to use the leaderboard or CSV.
+Create a new lobby each Friday; starting a round is deliberately an organizer action, not an unattended weekly timer. Old round-specific leaderboards remain available to authenticated organizers after refresh. When email is connected, the manager also receives a private results email after the deadline.
 
 Display names and REDMOND IDs are self-entered, not Microsoft single sign-on or directory-verified identities. Historical registrations made before the ID requirement remain intact and show **Not recorded** to the organizer. New registrations cannot omit the ID. Participant resume tokens are stored in that browser's local storage; clearing storage or changing browsers loses self-service resume/review. Organizer sessions last eight hours and are stored only in the tab's session storage. This is a friendly learning game, not a secure examination: the static question bank includes learning answer keys.
+
+## Automatic manager email
+
+In **Organizer controls**, enter the recipient address and select **Save recipient**. The address is stored in the private database, never in source or public configuration. Once the service is connected, starting a round queues one email to this recipient. A server scheduler dispatches due results every minute, even when all browser tabs are closed. The message includes a professional summary, ranked results and REDMOND IDs, and an attached CSV with every recorded answer and correct answer.
+
+1. Create a [Brevo Free account](https://app.brevo.com/account/register), enable transactional sending, verify your sender, and create an API key. The free service currently allows 300 emails/day.
+2. In your own PowerShell terminal, save the sender and API key as a Windows-encrypted credential **outside this repository**:
+
+   ```powershell
+   $private = Join-Path $env:LOCALAPPDATA 'PatchParty'
+   New-Item -ItemType Directory -Force -Path $private | Out-Null
+   $sender = Read-Host 'Verified Brevo sender email'
+   $key = Read-Host 'Brevo API key' -AsSecureString
+   [pscredential]::new($sender, $key) | Export-Clixml (Join-Path $private 'brevo.credential.xml')
+   ```
+
+3. With the Supabase CLI authenticated, run:
+
+   ```powershell
+   .\scripts\connect-results-email.ps1 -CredentialPath (Join-Path $env:LOCALAPPDATA 'PatchParty\brevo.credential.xml')
+   ```
+
+   Use `-SupabaseCli 'C:\path\to\supabase.exe'` when it is not on PATH, and `-ProjectRef` for another project. The script verifies the account and sender, installs the schema, uploads backend-only secrets, deploys the function, checks readiness, stores the scheduler token in Supabase Vault, and enables sending. Temporary plaintext setup files are removed.
+
+4. Confirm the private recipient in Organizer controls. New rounds queue automatically when started. For an already completed current round, **Email this completed round** queues its report once. Existing archives are not automatically sent merely by connecting the service.
+
+Until setup succeeds, the UI explicitly shows **Email service setup pending**, not “sent.” The UI distinguishes queued, sending, accepted by the email service, and failed states; provider acceptance is not an inbox-delivery receipt. The queue prevents concurrent claims and re-sending accepted rounds, retries temporary failures with backoff, and uses the round UUID as Brevo's idempotency key. Claims stop after three attempts or the 20-minute retry window. Failed deliveries require checking the email service rather than blindly re-sending.
+
+The worker accepts only a private dispatch token. Public callers cannot read email settings, claim reports, or forge delivery acknowledgement. Brevo and Supabase service credentials never enter the browser. The emailed leaderboard link still requires the organizer password.
 
 ## Question coverage
 
@@ -79,6 +108,8 @@ Another 120 questions add BitLocker Management, ClientFX (client installation, u
 | `assets/thank-you/thank-you-dog.jpg` | Thank-you dog meme selected by the organizer, hosted locally |
 | `shared-api.js`, `supabase-config.js` | PostgREST RPC transport and public project settings |
 | `supabase/setup.sql` | Private tables, server deadline, scoring, organizer/player RPCs |
+| `supabase/functions/send-results` | Private email worker and professional HTML/text/CSV report |
+| `supabase/email-scheduler.sql`, `scripts/connect-results-email.ps1` | Encrypted service setup and server-side scheduling |
 | `questions.json` | All 480 authored questions |
 | `styles.css`, `wwwroot/styles.css`, `wwwroot/favicon.svg` | Responsive visual design |
 
@@ -86,6 +117,7 @@ Another 120 questions add BitLocker Management, ClientFX (client installation, u
 .\tests\question-bank.ps1
 .\tests\shared-browser.ps1
 .\tests\shared-database.ps1 -PostgresBin 'C:\path\to\pgsql\bin'
+deno test tests\results-email.test.ts
 ```
 
 Browser tests use installed Chrome/Edge, a temporary loopback static server under `/PatchParty/`, and a test-only transport fixture injected through CDP. They exercise practice without configuration, required-ID registration, organizer start, save-before-navigation, timer-only finish, private leaderboard authentication/revocation, escaped names, CSV, and mobile layouts. Database tests also verify anonymous and forged-token denial, ID validation, and removal of the legacy public-results API. No fake scores are loaded by production pages.
