@@ -54,7 +54,7 @@ Display names and REDMOND IDs are self-entered, not Microsoft single sign-on or 
 
 ## Automatic manager email
 
-In **Organizer controls**, enter the recipient address and select **Save recipient**. The address is stored in the private database, never in source or public configuration. Once the service is connected, starting a round queues one email to this recipient. A server scheduler dispatches due results every minute, even when all browser tabs are closed. The message includes a professional summary, ranked results and REDMOND IDs, and an attached CSV with every recorded answer and correct answer.
+Results use the recipient already saved in the private database, never in source or public configuration. **Organizer controls** shows email status without asking for an address or offering a recipient editor. Once the service is connected, starting a round queues one email to the saved recipient. The configured server or local sender checks due results every minute, even when browser tabs are closed. The message includes a professional summary, ranked results and REDMOND IDs, and an attached CSV with every recorded answer and correct answer.
 
 1. Create a [Brevo Free account](https://app.brevo.com/account/register), enable transactional sending, verify your sender, and create an API key. The free service currently allows 300 emails/day.
 2. In your own PowerShell terminal, save the sender and API key as a Windows-encrypted credential **outside this repository**:
@@ -75,7 +75,7 @@ In **Organizer controls**, enter the recipient address and select **Save recipie
 
    Use `-SupabaseCli 'C:\path\to\supabase.exe'` when it is not on PATH, and `-ProjectRef` for another project. The script verifies the account and sender, installs the schema, uploads backend-only secrets, deploys the function, checks readiness, stores the scheduler token in Supabase Vault, and enables sending. Temporary plaintext setup files are removed.
 
-4. Confirm the private recipient in Organizer controls. New rounds queue automatically when started. For an already completed current round, **Email this completed round** queues its report once. Existing archives are not automatically sent merely by connecting the service.
+4. Configure the private recipient during project setup using the organizer-authenticated `quiz_admin_set_email` RPC, then confirm the read-only status in Organizer controls. New rounds queue automatically when started. For an already completed current round, **Email this completed round** queues its report once. Existing archives are not automatically sent merely by connecting the service.
 
 Until setup succeeds, the UI explicitly shows **Email service setup pending**, not “sent.” The UI distinguishes queued, sending, accepted by the email service, and failed states; provider acceptance is not an inbox-delivery receipt. The queue prevents concurrent claims and re-sending accepted rounds, retries temporary failures with backoff, and uses the round UUID as Brevo's idempotency key. Claims stop after three attempts or the 20-minute retry window. Failed deliveries require checking the email service rather than blindly re-sending.
 

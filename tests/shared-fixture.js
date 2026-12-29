@@ -13,7 +13,7 @@
     const name = String(input).split("/").at(-1);
     window.fixtureCalls.push(name);
     const args = JSON.parse(options.body);
-    const state = JSON.parse(localStorage.getItem("test-shared-state") || '{"phase":"lobby","answers":{},"joined":false}');
+    const state = JSON.parse(localStorage.getItem("test-shared-state") || '{"phase":"lobby","answers":{},"joined":false,"emailRecipient":"manager@example.com"}');
     const questions = (await (await nativeFetch("./questions.json")).json()).slice(0, 10);
     const ended = state.endsAt && Date.now() >= Date.parse(state.endsAt);
     let result;
