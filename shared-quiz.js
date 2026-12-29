@@ -17,6 +17,7 @@
   let lastEmailRefresh = 0;
   let quiz;
   let saving = false;
+  let advancing = false;
   let polling = false;
   let redirecting = false;
   let toastTimer;
@@ -73,16 +74,17 @@
     } else {
       button.textContent = player ? "Continue my round →" : round.status === "active" ? "Join the live round →" : "Join round →";
       button.disabled = !player && round.joined >= round.capacity;
-      $("#round-note").textContent = round.status === "active" ? "The clock is shared. Late arrivals only get the remaining time." : "Enter your display name before the organizer starts.";
+      $("#round-note").textContent = round.status === "active" ? "15 seconds per question. Move ahead early after answering; expired questions lock. Late arrivals get the remaining round time." : "Enter your display name before the organizer starts.";
     }
     updateClocks();
   }
 
   async function refreshRound() {
-    if (polling || !api.configured()) return;
+    if (polling || saving || advancing || !api.configured()) return;
     polling = true;
     try {
       let snapshot = await api.rpc("quiz_get_round", { p_member_token: token });
+      if (saving || advancing) return;
       const previous = round;
       if (snapshot.round?.id !== round?.id) {
         token = snapshot.round ? api.memberToken(snapshot.round.id) : null;
@@ -95,6 +97,7 @@
       }
       round = snapshot.round;
       player = snapshot.player;
+      if (quiz && !quiz.practice) syncQuiz();
       $("#site-status").textContent = "Shared round connected. Answers save to Supabase; only the organizer can view team results.";
       $("#site-status").classList.remove("is-error");
       paintHome();
@@ -113,8 +116,8 @@
   function updateClocks() {
     if (round?.status === "active") {
       const seconds = api.remaining(round.endsAt);
-      $("#countdown-label").textContent = `${api.clock(seconds)} remaining in this round`;
-      $("#countdown-note").textContent = "The database closes answers at the same deadline for everyone.";
+      $("#countdown-label").textContent = `Results in ${api.clock(seconds)}`;
+      $("#countdown-note").textContent = "15 seconds per question, with automatic advancement. Results stay private until the round closes.";
       if (!seconds) {
         round.status = "ended";
         paintHome();
@@ -125,9 +128,10 @@
       $("#countdown-note").textContent = round?.status === "ended" ? "Thank you for joining. Team results are organizer-only." : "Join the lobby first. The organizer starts the round.";
     }
     if (!quiz || $("#quiz-play").hidden) return;
-    const seconds = quiz.practice ? Math.max(0, Math.floor((Date.now() - quiz.startedAt) / 1000)) : api.remaining(round.endsAt);
+    const seconds = quiz.practice ? Math.max(0, Math.floor((Date.now() - quiz.startedAt) / 1000)) : api.remaining(quiz.questionEndsAt);
     $("#quiz-timer").textContent = api.clock(seconds);
-    $(".timer").classList.toggle("urgent", !quiz.practice && seconds <= 30);
+    $(".timer").classList.toggle("urgent", !quiz.practice && seconds <= 5);
+    if (!quiz.practice && !seconds && !advancing) advanceQuestion(true);
   }
 
   $("#play-open").addEventListener("click", async () => {
@@ -159,15 +163,25 @@
   });
 
   function openQuiz(questions, practice) {
-    quiz = { practice, questions, answers: practice ? {} : { ...player.answers }, index: 0, startedAt: Date.now() };
+    quiz = { practice, questions, answers: practice ? {} : { ...player.answers }, index: practice ? 0 : player.questionIndex, questionEndsAt: player?.questionEndsAt, startedAt: Date.now() };
+    if (!practice && quiz.index >= questions.length) { goToFinish(); return; }
     $("#quiz-mode").textContent = practice ? "PRACTICE · NOT ON THE LEADERBOARD" : "CONFIGMGR KNOWLEDGE CHECK";
-    $("#timer-caption").textContent = practice ? "elapsed" : "shared timer";
+    $("#timer-caption").textContent = practice ? "elapsed" : "this question";
     $("#quiz-play").hidden = false;
     $("#quiz-results").hidden = true;
-    $("#quiz-help").textContent = practice ? "Select the best answer for each question." : "Every selected answer saves before you move on.";
+    $("#quiz-help").textContent = practice ? "Select the best answer for each question." : "15 seconds. Pick, save, and move ahead early - or the timer moves you on. No going back.";
     renderQuestion();
     if (!$("#quiz-dialog").open) $("#quiz-dialog").showModal();
     updateClocks();
+  }
+  function syncQuiz() {
+    if (!quiz || quiz.practice || !player) return;
+    if (player.submittedAt || player.questionIndex >= quiz.questions.length) { goToFinish(); return; }
+    const changed = quiz.index !== player.questionIndex;
+    quiz.index = player.questionIndex;
+    quiz.questionEndsAt = player.questionEndsAt;
+    quiz.answers = { ...player.answers };
+    if (changed) renderQuestion();
   }
   function renderQuestion() {
     const q = quiz.questions[quiz.index];
@@ -175,20 +189,22 @@
     $("#question-category").textContent = q.category;
     $("#quiz-title").textContent = q.prompt;
     $("#quiz-error").textContent = "";
-    $("#question-dots").innerHTML = quiz.questions.map((item, index) => `<button class="question-dot ${quiz.answers[item.id] !== undefined ? "answered" : ""} ${quiz.index === index ? "active" : ""}" data-index="${index}" aria-label="Question ${index + 1}" ${quiz.index === index ? 'aria-current="step"' : ""}></button>`).join("");
+    $("#question-dots").innerHTML = quiz.questions.map((item, index) => `<button class="question-dot ${quiz.answers[item.id] !== undefined ? "answered" : ""} ${quiz.index === index ? "active" : ""}" data-index="${index}" aria-label="Question ${index + 1}" ${quiz.index === index ? 'aria-current="step"' : ""} ${quiz.practice ? "" : "disabled"}></button>`).join("");
     $("#answer-options").innerHTML = `<legend class="sr-only">Choose one answer</legend>` + q.options.map((option, index) => `<label class="answer-option"><input type="radio" name="answer" value="${index}" ${quiz.answers[q.id] === index ? "checked" : ""}><span class="answer-letter" aria-hidden="true">${"ABCD"[index]}</span><span>${escape(option)}</span><span class="check" aria-hidden="true">✓</span></label>`).join("");
-    setSaving(false);
+    setSaving(saving);
+    $("#quiz-back").hidden = !quiz.practice;
     $("#quiz-next").textContent = quiz.index === quiz.questions.length - 1 ? quiz.practice ? "See practice score ✓" : "Finish my answers ✓" : "Next question →";
     $("#answers-count").textContent = `${Object.keys(quiz.answers).length} of 10 answered`;
   }
   function setSaving(value) {
     saving = value;
-    $("#answer-options").disabled = value;
-    $("#quiz-back").disabled = value || quiz?.index === 0;
-    $("#quiz-next").disabled = value;
+    $("#answer-options").disabled = value || advancing;
+    $("#quiz-back").disabled = value || advancing || !quiz?.practice || quiz?.index === 0;
+    $("#quiz-next").disabled = value || advancing;
   }
   $("#answer-options").addEventListener("change", async (event) => {
-    if (saving || event.target.name !== "answer") return;
+    if (saving || advancing || event.target.name !== "answer") return;
+    if (!quiz.practice && !api.remaining(quiz.questionEndsAt)) { advanceQuestion(true); return; }
     const currentQuiz = quiz;
     const q = quiz.questions[quiz.index];
     const choice = Number(event.target.value);
@@ -203,10 +219,10 @@
       quiz.answers[q.id] = choice;
       if (player && !quiz.practice) player.answers[q.id] = choice;
       $("#answers-count").textContent = `${Object.keys(quiz.answers).length} of 10 answered`;
-      $("#question-dots").children[quiz.index].classList.add("answered");
-      $("#quiz-help").textContent = quiz.practice ? "Nice pick. Keep that momentum going." : "Saved! One less question between you and Friday glory.";
+      $("#question-dots").children[quiz.questions.indexOf(q)]?.classList.add("answered");
+      if (quiz.questions[quiz.index] === q) $("#quiz-help").textContent = quiz.practice ? "Nice pick. Keep that momentum going." : "Saved! Move ahead now, or wait for the next question.";
     } catch (error) {
-      if (quiz === currentQuiz) {
+      if (quiz === currentQuiz && quiz.questions[quiz.index] === q) {
         renderQuestion();
         $("#quiz-error").textContent = `Not saved: ${error.message}`;
         $("#quiz-help").textContent = "Select your answer again to retry.";
@@ -215,12 +231,46 @@
   });
   $("#question-dots").addEventListener("click", (event) => {
     const button = event.target.closest("[data-index]");
-    if (button && !saving) { quiz.index = Number(button.dataset.index); renderQuestion(); }
+    if (button && quiz?.practice && !saving) { quiz.index = Number(button.dataset.index); renderQuestion(); }
   });
-  $("#quiz-back").addEventListener("click", () => { if (!saving) { quiz.index = Math.max(0, quiz.index - 1); renderQuestion(); } });
+  $("#quiz-back").addEventListener("click", () => { if (quiz?.practice && !saving) { quiz.index = Math.max(0, quiz.index - 1); renderQuestion(); } });
+  async function advanceQuestion(expired = false) {
+    if (!quiz || quiz.practice || advancing || (!expired && saving)) return;
+    const currentQuiz = quiz;
+    const questionId = quiz.questions[quiz.index]?.id;
+    if (!questionId) { goToFinish(); return; }
+    advancing = true;
+    if (expired) {
+      while (quiz.index < quiz.questions.length && !api.remaining(quiz.questionEndsAt)) {
+        quiz.index++;
+        quiz.questionEndsAt = new Date(Date.parse(quiz.questionEndsAt) + 15000).toISOString();
+      }
+      if (quiz.index >= quiz.questions.length) { goToFinish(); return; }
+      renderQuestion();
+      $("#quiz-help").textContent = "Time's up! Next question. Confirming your timer with the server...";
+    }
+    setSaving(saving);
+    try {
+      const snapshot = await api.rpc("quiz_next_question", { p_member_token: token, p_question_id: questionId });
+      if (quiz !== currentQuiz) return;
+      round = snapshot.round;
+      player = snapshot.player;
+      syncQuiz();
+      if (!redirecting) {
+        renderQuestion();
+        $("#quiz-help").textContent = "15 seconds for this question. Expired and completed questions stay locked.";
+      }
+    } catch (error) {
+      if (quiz === currentQuiz) $("#quiz-error").textContent = `Connection check needed: ${error.message}`;
+    } finally {
+      advancing = false;
+      if (quiz === currentQuiz) setSaving(saving);
+    }
+  }
   $("#quiz-next").addEventListener("click", async () => {
-    if (saving) return;
+    if (saving || advancing) return;
     if (quiz.answers[quiz.questions[quiz.index].id] === undefined) { $("#quiz-error").textContent = "Select an answer before continuing."; return; }
+    if (!quiz.practice) { await advanceQuestion(); return; }
     if (quiz.index < quiz.questions.length - 1) { quiz.index++; renderQuestion(); return; }
     const missing = quiz.questions.findIndex((q) => quiz.answers[q.id] === undefined);
     if (missing !== -1) { quiz.index = missing; renderQuestion(); $("#quiz-error").textContent = "Please answer this question before submitting."; return; }
@@ -251,13 +301,13 @@
     $("#practice-done").addEventListener("click", () => { closeDialog("quiz-dialog"); quiz = null; });
   }
   $("#quiz-close").addEventListener("click", () => {
-    if (saving) { toast("Please wait while your answer is saved."); return; }
+    if (saving || advancing) { toast("Please wait while your answer or question is confirmed."); return; }
     if (quiz?.practice && !$("#quiz-play").hidden && Object.keys(quiz.answers).length && !confirm("Leave this practice round? Practice answers aren't saved.")) return;
     closeDialog("quiz-dialog");
     quiz = null;
   });
   $("#quiz-dialog").addEventListener("cancel", (event) => {
-    if (saving) { event.preventDefault(); return; }
+    if (saving || advancing) { event.preventDefault(); return; }
     quiz = null;
   });
 
@@ -330,7 +380,7 @@
     finally { paintOrganizer(); }
   });
   $("#start-round").addEventListener("click", async (event) => {
-    if (!confirm(`Start one shared three-minute round now for ${round.joined} registered participants? Late arrivals get only the remaining time.`)) return;
+    if (!confirm(`Start 10 questions with 15 seconds per question for ${round.joined} registered participants? Players can move ahead early. Late arrivals get only the remaining round time.`)) return;
     event.currentTarget.disabled = true;
     $("#organizer-error").textContent = "";
     try {

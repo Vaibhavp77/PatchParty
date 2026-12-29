@@ -95,11 +95,13 @@ try {
     $token = $players[0].memberToken
     Must-Fail "select public.quiz_save_answer('$token', 'q01', 0);" 'Wait for' 'Answers are rejected before the organizer starts'
     $start = Json "select public.quiz_admin_start_round('$admin', '$round');"
-    Db-Assert (([datetimeoffset]$start.endsAt - [datetimeoffset]$start.startsAt).TotalSeconds -eq 180) 'All players share an exact 180-second server deadline'
+    Db-Assert (([datetimeoffset]$start.endsAt - [datetimeoffset]$start.startsAt).TotalSeconds -eq 150) 'Ten 15-second questions replace the old 180-second round'
     Db-Assert ($null -eq (Json 'select public.quiz_email_claim();' service_role)) 'Automatic delivery cannot claim results before the shared deadline'
     Must-Fail "select public.quiz_admin_queue_email('$admin', '$round');" 'after the shared deadline' 'Manual email cannot bypass the shared deadline either'
     $active = Json "select public.quiz_get_round('$token');"
     Db-Assert ($active.round.questions.Count -eq 10 -and -not ($active.round.questions[0].PSObject.Properties.Name -contains 'answer')) 'Active round returns questions without the database answer key'
+    Db-Assert ($active.round.questionSeconds -eq 15 -and $active.player.questionIndex -eq 0 -and
+      ([datetimeoffset]$active.player.questionEndsAt - [datetimeoffset]$start.startsAt).TotalSeconds -eq 15) 'The first question has its own exact 15-second server deadline'
     Must-Fail "select public.quiz_admin_create_round('$admin', $(Literal $nextQuestions)::jsonb);" 'round is running' 'Organizer cannot replace questions during an active timer'
     Must-Fail "select public.quiz_save_answer('$token', 'q99999', 0);" 'Invalid answer' 'Unassigned questions cannot be answered'
     Must-Fail "select public.quiz_save_answer('$token', 'q01', 4);" 'Invalid answer' 'Invalid choice indexes are rejected'
@@ -108,8 +110,20 @@ try {
     $hidden = Json "select public.quiz_leaderboard('$round', '$admin');"
     Db-Assert (-not $hidden.published -and -not ($hidden.PSObject.Properties.Name -contains 'rows')) 'Leaderboard exposes no scores before the deadline'
     Must-Fail "select public.quiz_my_result('$token');" 'after the shared timer' 'Personal results are also locked before the deadline'
-    foreach ($question in ($source | Select-Object -First 10)) {
+    Must-Fail "select public.quiz_save_answer('$token', 'q02', 0);" 'question is locked' 'Players cannot answer future questions before reaching them'
+    Must-Fail "select public.quiz_next_question('$token', 'q01');" 'Select an answer' 'Moving ahead early requires a saved answer'
+    Must-Fail "select public.quiz_submit_round('$token');" 'Finish the current questions' 'The old submit endpoint cannot bypass the question sequence'
+    $null = Json "select public.quiz_save_answer('$token', 'q01', $($source[0].answer));"
+    $moved = Json "select public.quiz_next_question('$token', 'q01');"
+    Db-Assert ($moved.player.questionIndex -eq 1 -and
+      ([datetimeoffset]$moved.player.questionEndsAt - [datetimeoffset]$moved.serverNow).TotalSeconds -gt 14) 'A saved answer permits moving ahead early with a fresh 15-second timer'
+    Must-Fail "select public.quiz_save_answer('$token', 'q01', 1);" 'question is locked' 'Completed questions cannot be changed by an old page or direct request'
+    Db-Assert ((Json "select public.quiz_next_question('$token', 'q01');").player.questionIndex -eq 1) 'Retrying the same advance request does not skip another question'
+    $resumed = Json "select public.quiz_get_round('$token');"
+    Db-Assert ($resumed.player.questionEndsAt -eq $moved.player.questionEndsAt) 'Refreshing preserves the authoritative question deadline'
+    foreach ($question in ($source | Select-Object -Skip 1 -First 9)) {
         $null = Json "select public.quiz_save_answer('$token', '$($question.id)', $($question.answer));"
+        if ($question.id -ne $source[9].id) { $null = Json "select public.quiz_next_question('$token', '$($question.id)');" }
     }
     Db-Assert (@((Json "select public.quiz_get_round('$token');").player.answers.PSObject.Properties).Count -eq 10) 'Each selected answer is persisted before final submission'
     $second = $players[1].memberToken
@@ -117,12 +131,23 @@ try {
     foreach ($question in ($source | Select-Object -First 10)) {
         $choice = if ($index -lt 2) { ($question.answer + 1) % 4 } else { $question.answer }
         $null = Json "select public.quiz_save_answer('$second', '$($question.id)', $choice);"
+        if ($index -lt 9) { $null = Json "select public.quiz_next_question('$second', '$($question.id)');" }
         $index++
     }
+    $expiring = $players[2].memberToken
+    $null = Sql "update quiz_private.players set question_started_at = clock_timestamp() - interval '16 seconds' where member_token = '$expiring';" postgres
+    Must-Fail "select public.quiz_save_answer('$expiring', 'q01', 0);" 'question is locked' 'Expired answers are rejected even without any browser navigation'
+    $expired = Json "select public.quiz_get_round('$expiring');"
+    Db-Assert ($expired.player.questionIndex -eq 1 -and @($expired.player.answers.PSObject.Properties).Count -eq 0) 'An unanswered question automatically expires without inventing an answer'
+    $null = Sql "update quiz_private.players set question_started_at = clock_timestamp() - interval '46 seconds' where member_token = '$expiring';" postgres
+    Db-Assert ((Json "select public.quiz_get_round('$expiring');").player.questionIndex -eq 4) 'Inactive tabs catch up across multiple expired questions instead of pausing the clock'
+    $null = Sql "update quiz_private.players set question_index = 9, question_started_at = clock_timestamp() - interval '16 seconds' where member_token = '$expiring';" postgres
+    Db-Assert ((Json "select public.quiz_get_round('$expiring');").player.questionIndex -eq 10) 'The final question expires into a completed quiz without requiring Finish'
+    Must-Fail "select public.quiz_save_answer('$expiring', 'q10', 0);" 'question is locked' 'Final-question expiry cannot be bypassed while the publication window is still open'
     $null = Json "select public.quiz_submit_round('$token');"
     Must-Fail "select public.quiz_save_answer('$token', 'q01', 1);" 'already final' 'An early final submission cannot be changed'
     Db-Assert (-not (Json "select public.quiz_leaderboard('$round', '$admin');").published) 'Early completion does not publish scores ahead of everyone else'
-    $null = Sql "with t as materialized (select clock_timestamp() as at) update quiz_private.rounds set starts_at = t.at - interval '181 seconds', ends_at = t.at - interval '1 second' from t where id = '$round';" postgres
+    $null = Sql "with t as materialized (select clock_timestamp() as at) update quiz_private.rounds set starts_at = t.at - interval '151 seconds', ends_at = t.at - interval '1 second' from t where id = '$round';" postgres
     Must-Fail "select public.quiz_save_answer('$second', 'q01', 0);" 'Time is up' 'The database rejects answers after the shared deadline'
     Must-Fail "select public.quiz_join_round('$round', 'Late Arrival');" 'round has ended' 'Joining after the deadline is rejected'
     Must-Fail "select public.quiz_leaderboard('$round');" 'session expired' 'Anonymous callers cannot access results even after the deadline'
@@ -160,8 +185,8 @@ try {
     Db-Assert ($ranked.rows[1].rank -eq $ranked.rows[2].rank -and $ranked.rows[2].name -eq 'Test Pal 04') 'Exact score-and-time ties share a rank and medal'
     $timedOutWinner = $ranked.rows | Where-Object name -eq 'Test Pal 06'
     $fasterLowerScore = $ranked.rows | Where-Object name -eq 'Test Pal 05'
-    Db-Assert ($timedOutWinner.score -eq 10 -and $timedOutWinner.rank -eq 3 -and $timedOutWinner.elapsedMs -eq 180000 -and
-      -not $timedOutWinner.submitted -and $fasterLowerScore.score -eq 9 -and $fasterLowerScore.rank -eq 4) 'Score outranks speed and unfinished players remain medal-eligible at the full 180 seconds'
+    Db-Assert ($timedOutWinner.score -eq 10 -and $timedOutWinner.rank -eq 3 -and $timedOutWinner.elapsedMs -eq 150000 -and
+      -not $timedOutWinner.submitted -and $fasterLowerScore.score -eq 9 -and $fasterLowerScore.rank -eq 4) 'Score outranks speed and unfinished players remain medal-eligible at the full 150 seconds'
     $null = Sql "update quiz_private.players p set submitted_at = r.starts_at + interval '51.001 seconds'
       from quiz_private.rounds r where p.round_id = r.id and r.id = '$round' and p.name = 'Test Pal 04';" postgres
     $precise = Json "select public.quiz_leaderboard('$round', '$admin');"
@@ -190,10 +215,26 @@ try {
     Db-Assert ($next.id -ne $round -and (Json "select public.quiz_leaderboard('$round', '$admin');").rows.Count -eq 27) 'A new lobby preserves the previous organizer-only leaderboard'
     $null = Sql "create function public.quiz_leaderboard(uuid) returns jsonb language sql as 'select jsonb_build_object(''legacy'',true)';
       create function public.quiz_join_round(uuid,text,text) returns jsonb language sql as 'select jsonb_build_object(''legacy'',true)';" postgres
+    $legacy = (Sql "insert into quiz_private.rounds(created_at, starts_at, ends_at, questions, question_seconds)
+      values (clock_timestamp() - interval '1 day', '2020-01-01 00:00:00+00', '2020-01-01 00:03:00+00', $(Literal $firstQuestions)::jsonb, null) returning id;" postgres)
+    $null = Sql "insert into quiz_private.players(round_id, name) values ('$legacy', 'Archived player');" postgres
     Install-Schema
+    $legacyBoard = Json "select public.quiz_leaderboard('$legacy', '$admin');"
+    Db-Assert ($legacyBoard.durationSeconds -eq 180 -and $legacyBoard.rows[0].elapsedMs -eq 180000 -and
+      $null -eq $legacyBoard.questionSeconds) 'Archived three-minute rounds retain their original deadlines and ranking times'
     Db-Assert ((Json "select public.quiz_leaderboard('$round', '$admin');").rows.Count -eq 27) 'Re-running setup preserves existing results and historical registrations'
     Must-Fail "select public.quiz_admin_set_email('$admin', 'other@example.com');" 'permission denied' 'Re-running setup does not reopen browser recipient changes'
     Db-Assert ((Sql "select to_regprocedure('public.quiz_leaderboard(uuid)') is null and to_regprocedure('public.quiz_join_round(uuid,text,text)') is null and to_regprocedure('public.quiz_join_round(uuid,text)') is not null;" postgres) -eq 't') 'Migration removes old public results and workplace-ID join overloads while retaining name-only registration'
+    $null = Json "select public.quiz_join_round('$($next.id)', 'On-time player');"
+    $null = Json "select public.quiz_admin_start_round('$admin', '$($next.id)');"
+    $null = Sql "with t as materialized (select clock_timestamp() as at) update quiz_private.rounds
+      set starts_at = t.at - interval '140 seconds', ends_at = t.at + interval '10 seconds' from t where id = '$($next.id)';" postgres
+    $lateToken = (Json "select public.quiz_join_round('$($next.id)', 'Late player');").memberToken
+    $late = Json "select public.quiz_get_round('$lateToken');"
+    Db-Assert ($late.player.questionIndex -eq 0 -and $late.player.questionEndsAt -eq $late.round.endsAt -and
+      ([datetimeoffset]$late.player.questionEndsAt - [datetimeoffset]$late.serverNow).TotalSeconds -le 10) 'Late arrivals start their own first question but cannot extend the shared publication deadline'
+    $null = Sql "with t as materialized (select clock_timestamp() as at) update quiz_private.rounds
+      set starts_at = t.at - interval '151 seconds', ends_at = t.at - interval '1 second' from t where id = '$($next.id)';" postgres
     $newQuestions = @($source | Select-Object -Skip 360)
     $newScoringCorrect = $true
     for ($offset = 0; $offset -lt $newQuestions.Count; $offset += 10) {
@@ -210,8 +251,9 @@ try {
         $null = Json "select public.quiz_admin_start_round('$admin', '$batchRound');"
         foreach ($question in $batch) {
             $null = Json "select public.quiz_save_answer('$batchToken', '$($question.id)', $($question.answer));"
+            $null = Json "select public.quiz_next_question('$batchToken', '$($question.id)');"
         }
-        $null = Sql "with t as materialized (select clock_timestamp() as at) update quiz_private.rounds set starts_at=t.at-interval '181 seconds', ends_at=t.at-interval '1 second' from t where id='$batchRound';" postgres
+        $null = Sql "with t as materialized (select clock_timestamp() as at) update quiz_private.rounds set starts_at=t.at-interval '151 seconds', ends_at=t.at-interval '1 second' from t where id='$batchRound';" postgres
         $batchBoard = Json "select public.quiz_leaderboard('$batchRound', '$admin');"
         if (-not $batchBoard.published -or $batchBoard.rows[0].score -ne 10) { $newScoringCorrect = $false }
     }

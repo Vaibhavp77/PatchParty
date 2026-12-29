@@ -78,7 +78,7 @@
     }
     $("#board-waiting").hidden = true;
     $("#board-published").hidden = false;
-    $("#board-summary").textContent = `${board.rows.length} participants · 10 questions · 3 minutes · results published after ${new Date(board.endsAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+    $("#board-summary").textContent = `${board.rows.length} participants · 10 questions${board.questionSeconds ? ` · ${board.questionSeconds}s per question` : ""} · results published after ${new Date(board.endsAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
     renderResults();
     $("#board-status").textContent = "Server-verified scores, then fastest server-measured time from the shared start. Exact score-and-time ties share a rank and medal.";
     if (!celebrated && board.rows.length) {

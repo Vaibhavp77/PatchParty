@@ -34,6 +34,21 @@ create table if not exists quiz_private.players (
   joined_at timestamptz not null default clock_timestamp(),
   submitted_at timestamptz
 );
+-- Null preserves archived rounds' original timing; new rounds use question timers.
+alter table quiz_private.rounds add column if not exists question_seconds integer;
+alter table quiz_private.rounds alter column question_seconds set default 15;
+update quiz_private.rounds set question_seconds = 15 where starts_at is null and question_seconds is null;
+alter table quiz_private.rounds drop constraint if exists rounds_check;
+alter table quiz_private.rounds drop constraint if exists rounds_timing_check;
+alter table quiz_private.rounds add constraint rounds_timing_check check (
+  (question_seconds is null or question_seconds = 15) and
+  ((starts_at is null and ends_at is null) or
+   (starts_at is not null and ends_at = starts_at +
+     case when question_seconds is null then interval '3 minutes'
+       else make_interval(secs => question_seconds * jsonb_array_length(questions)) end))
+);
+alter table quiz_private.players add column if not exists question_index integer not null default 0;
+alter table quiz_private.players add column if not exists question_started_at timestamptz;
 create unique index if not exists quiz_player_names on quiz_private.players(round_id, lower(name));
 create index if not exists quiz_player_rounds on quiz_private.players(round_id);
 create index if not exists quiz_round_order on quiz_private.rounds(created_at desc);
@@ -151,7 +166,7 @@ begin
   perform pg_advisory_xact_lock(726311);
   select * into v_previous from quiz_private.rounds order by created_at desc limit 1;
   if v_previous.ends_at > clock_timestamp() then
-    raise exception 'The current three-minute round is running. Wait for its deadline.';
+    raise exception 'The current round is running. Wait for its deadline.';
   end if;
   if jsonb_typeof(p_questions) is distinct from 'array' or jsonb_array_length(p_questions) <> 10 then
     raise exception 'Provide exactly ten questions.';
@@ -198,13 +213,39 @@ begin
     raise exception 'Ask at least one player to join the lobby before starting.';
   end if;
   v_start := clock_timestamp();
-  update quiz_private.rounds set starts_at = v_start, ends_at = v_start + interval '3 minutes' where id = p_round_id;
+  update quiz_private.rounds set starts_at = v_start,
+    ends_at = v_start + make_interval(secs => 15 * jsonb_array_length(questions)), question_seconds = 15 where id = p_round_id;
+  update quiz_private.players set question_started_at = v_start where round_id = p_round_id;
   insert into quiz_private.email_deliveries(round_id, recipient)
     select p_round_id, recipient from quiz_private.email_settings where singleton and enabled and recipient is not null
     on conflict do nothing;
-  return jsonb_build_object('startsAt', v_start, 'endsAt', v_start + interval '3 minutes', 'serverNow', clock_timestamp());
+  return jsonb_build_object('startsAt', v_start, 'endsAt', v_start + interval '150 seconds', 'serverNow', clock_timestamp());
 end;
 $$;
+
+create or replace function quiz_private.sync_player(p_member_token uuid)
+returns quiz_private.players language plpgsql security definer set search_path = '' as $$
+declare v_player quiz_private.players; v_round quiz_private.rounds; v_now timestamptz;
+begin
+  select * into v_player from quiz_private.players where member_token = p_member_token for update;
+  if not found then return null; end if;
+  select * into v_round from quiz_private.rounds where id = v_player.round_id;
+  if v_round.starts_at is null or v_round.question_seconds is null or v_player.submitted_at is not null then
+    return v_player;
+  end if;
+  v_now := clock_timestamp();
+  v_player.question_started_at := coalesce(v_player.question_started_at, greatest(v_round.starts_at, v_player.joined_at));
+  while v_player.question_index < jsonb_array_length(v_round.questions) and
+    v_now >= least(v_player.question_started_at + make_interval(secs => v_round.question_seconds), v_round.ends_at) loop
+    v_player.question_index := v_player.question_index + 1;
+    v_player.question_started_at := v_player.question_started_at + make_interval(secs => v_round.question_seconds);
+  end loop;
+  update quiz_private.players set question_index = v_player.question_index,
+    question_started_at = v_player.question_started_at where id = v_player.id;
+  return v_player;
+end;
+$$;
+revoke all on function quiz_private.sync_player(uuid) from public, anon, authenticated;
 
 create or replace function public.quiz_get_round(p_member_token uuid default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
@@ -213,11 +254,13 @@ begin
   select * into v_round from quiz_private.rounds order by created_at desc limit 1;
   v_now := clock_timestamp();
   if not found then return jsonb_build_object('round', null, 'serverNow', v_now); end if;
-  select * into v_player from quiz_private.players where member_token = p_member_token and round_id = v_round.id;
+  v_player := quiz_private.sync_player(p_member_token);
+  if v_player.round_id is distinct from v_round.id then v_player := null; end if;
+  v_now := clock_timestamp();
   return jsonb_build_object(
     'serverNow', v_now,
     'round', jsonb_build_object(
-      'id', v_round.id, 'startsAt', v_round.starts_at, 'endsAt', v_round.ends_at,
+      'id', v_round.id, 'startsAt', v_round.starts_at, 'endsAt', v_round.ends_at, 'questionSeconds', v_round.question_seconds,
       'status', case when v_round.starts_at is null then 'lobby' when v_now < v_round.ends_at then 'active' else 'ended' end,
       'joined', (select count(*) from quiz_private.players where round_id = v_round.id), 'capacity', 27,
       'questions', case when v_round.starts_at is null then '[]'::jsonb else
@@ -225,7 +268,9 @@ begin
          from jsonb_array_elements(v_round.questions) with ordinality as items(q, position)) end
     ),
     'player', case when v_player.id is null then null else jsonb_build_object(
-      'id', v_player.id, 'name', v_player.name, 'answers', v_player.answers, 'submittedAt', v_player.submitted_at
+      'id', v_player.id, 'name', v_player.name, 'answers', v_player.answers, 'submittedAt', v_player.submitted_at,
+      'questionIndex', v_player.question_index,
+      'questionEndsAt', least(v_player.question_started_at + make_interval(secs => v_round.question_seconds), v_round.ends_at)
     ) end
   );
 end;
@@ -247,8 +292,8 @@ begin
   if (select count(*) from quiz_private.players where round_id = p_round_id) >= 27 then
     raise exception 'All 27 places in this round are taken.';
   end if;
-  insert into quiz_private.players(round_id, name)
-    values (p_round_id, btrim(p_name)) returning * into v_player;
+  insert into quiz_private.players(round_id, name, question_started_at)
+    values (p_round_id, btrim(p_name), case when v_round.starts_at is not null then clock_timestamp() end) returning * into v_player;
   return jsonb_build_object('memberToken', v_player.member_token, 'name', v_player.name, 'serverNow', clock_timestamp());
 exception when unique_violation then
   raise exception 'That display name is already in this round. Choose a distinct name.';
@@ -259,8 +304,8 @@ create or replace function public.quiz_save_answer(p_member_token uuid, p_questi
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v_player quiz_private.players; v_round quiz_private.rounds;
 begin
-  select * into v_player from quiz_private.players where member_token = p_member_token for update;
-  if not found then raise exception 'Join the round before answering.'; end if;
+  v_player := quiz_private.sync_player(p_member_token);
+  if v_player.id is null then raise exception 'Join the round before answering.'; end if;
   select * into v_round from quiz_private.rounds where id = v_player.round_id;
   if v_round.starts_at is null then raise exception 'Wait for the organizer to start.'; end if;
   if clock_timestamp() >= v_round.ends_at then raise exception 'Time is up. Answers are closed.'; end if;
@@ -268,8 +313,36 @@ begin
   if p_choice is null or p_choice not between 0 and 3 or not exists (
     select 1 from jsonb_array_elements(v_round.questions) q where q->>'id' = p_question_id
   ) then raise exception 'Invalid answer.'; end if;
+  if v_round.question_seconds is not null and
+     (v_player.question_index >= jsonb_array_length(v_round.questions) or
+      v_round.questions->v_player.question_index->>'id' is distinct from p_question_id) then
+    raise exception 'This question is locked. Continue with the current question.';
+  end if;
   update quiz_private.players set answers = answers || jsonb_build_object(p_question_id, p_choice) where id = v_player.id;
   return jsonb_build_object('saved', true, 'serverNow', clock_timestamp());
+end;
+$$;
+
+create or replace function public.quiz_next_question(p_member_token uuid, p_question_id text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_player quiz_private.players; v_round quiz_private.rounds; v_now timestamptz;
+begin
+  v_player := quiz_private.sync_player(p_member_token);
+  if v_player.id is null then raise exception 'Join the round first.'; end if;
+  select * into v_round from quiz_private.rounds where id = v_player.round_id;
+  if v_round.starts_at is null then raise exception 'Wait for the organizer to start.'; end if;
+  if v_round.question_seconds is null then raise exception 'This round does not use question timers.'; end if;
+  v_now := clock_timestamp();
+  if v_player.submitted_at is null and v_player.question_index < jsonb_array_length(v_round.questions) and
+     v_round.questions->v_player.question_index->>'id' = p_question_id then
+    if not (v_player.answers ? p_question_id) then raise exception 'Select an answer before continuing.'; end if;
+    if v_player.question_index = jsonb_array_length(v_round.questions) - 1 then
+      update quiz_private.players set submitted_at = v_now, question_index = question_index + 1 where id = v_player.id;
+    else
+      update quiz_private.players set question_index = question_index + 1, question_started_at = v_now where id = v_player.id;
+    end if;
+  end if;
+  return public.quiz_get_round(p_member_token);
 end;
 $$;
 
@@ -277,11 +350,20 @@ create or replace function public.quiz_submit_round(p_member_token uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v_player quiz_private.players; v_round quiz_private.rounds;
 begin
-  select * into v_player from quiz_private.players where member_token = p_member_token for update;
-  if not found then raise exception 'Join the round first.'; end if;
+  v_player := quiz_private.sync_player(p_member_token);
+  if v_player.id is null then raise exception 'Join the round first.'; end if;
   select * into v_round from quiz_private.rounds where id = v_player.round_id;
   if v_round.starts_at is null then raise exception 'This round has not started.'; end if;
   if clock_timestamp() >= v_round.ends_at then raise exception 'Time is up. Saved answers are already counted.'; end if;
+  if v_round.question_seconds is not null then
+    if v_player.submitted_at is not null then
+      return jsonb_build_object('submitted', true, 'endsAt', v_round.ends_at, 'serverNow', clock_timestamp());
+    end if;
+    if v_player.question_index <> jsonb_array_length(v_round.questions) - 1 or
+       not (v_player.answers ? (v_round.questions->v_player.question_index->>'id')) then
+      raise exception 'Finish the current questions before submitting.';
+    end if;
+  end if;
   update quiz_private.players set submitted_at = coalesce(submitted_at, clock_timestamp()) where id = v_player.id;
   return jsonb_build_object('submitted', true, 'endsAt', v_round.ends_at, 'serverNow', clock_timestamp());
 end;
@@ -323,13 +405,14 @@ begin
         10 as total,
         (select count(*) from jsonb_object_keys(p.answers))::integer as answered,
         p.submitted_at is not null as submitted,
-        least(180000, greatest(0, round(extract(epoch from
+        least(round(extract(epoch from (v_round.ends_at - v_round.starts_at)) * 1000), greatest(0, round(extract(epoch from
           (coalesce(p.submitted_at, v_round.ends_at) - v_round.starts_at)) * 1000)))::integer as "elapsedMs"
       from quiz_private.players p where p.round_id = v_round.id
     ) scored
   ) ranked;
   return jsonb_build_object('published', true, 'roundId', v_round.id, 'endsAt', v_round.ends_at,
-    'serverNow', v_now, 'rows', v_rows);
+    'serverNow', v_now, 'questionSeconds', v_round.question_seconds,
+    'durationSeconds', extract(epoch from (v_round.ends_at - v_round.starts_at)), 'rows', v_rows);
 end;
 $$;
 revoke all on function quiz_private.round_results(uuid) from public, anon, authenticated;
@@ -453,6 +536,7 @@ revoke all on function public.quiz_admin_start_round(uuid, uuid) from public;
 revoke all on function public.quiz_get_round(uuid) from public;
 revoke all on function public.quiz_join_round(uuid, text) from public;
 revoke all on function public.quiz_save_answer(uuid, text, integer) from public;
+revoke all on function public.quiz_next_question(uuid, text) from public;
 revoke all on function public.quiz_submit_round(uuid) from public;
 revoke all on function public.quiz_round_status(uuid) from public;
 revoke all on function public.quiz_leaderboard(uuid, uuid) from public;
@@ -460,7 +544,7 @@ revoke all on function public.quiz_my_result(uuid) from public;
 grant execute on function public.quiz_admin_login(text), public.quiz_admin_logout(uuid),
   public.quiz_admin_status(uuid), public.quiz_admin_create_round(uuid, jsonb),
   public.quiz_admin_start_round(uuid, uuid), public.quiz_get_round(uuid),
-  public.quiz_join_round(uuid, text), public.quiz_save_answer(uuid, text, integer),
+  public.quiz_join_round(uuid, text), public.quiz_save_answer(uuid, text, integer), public.quiz_next_question(uuid, text),
   public.quiz_submit_round(uuid), public.quiz_round_status(uuid),
   public.quiz_leaderboard(uuid, uuid), public.quiz_my_result(uuid)
   to anon, authenticated;

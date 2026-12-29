@@ -60,7 +60,7 @@ const duration = (row: Row) => {
     : `${(ms / 1000).toFixed(3).replace(/\.?0+$/, "")}s`;
 };
 const rankingRule =
-  "Ranked by highest score, then fastest time from the shared server start. Exact score-and-time ties share a rank and medal. Timeouts use the full 180 seconds.";
+  "Ranked by highest score, then fastest time from the shared server start. Exact score-and-time ties share a rank and medal. Timeouts use the full round duration. Unanswered questions score zero.";
 
 export function composeEmail(job: Job, senderEmail: string) {
   if (!job.board.published) throw new Error("Results are not ready.");

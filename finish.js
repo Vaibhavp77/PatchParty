@@ -50,7 +50,7 @@
     if (published || !endsAt) return;
     const seconds = api.remaining(endsAt);
     document.querySelector("#finish-countdown").textContent = api.clock(seconds);
-    document.querySelector("#finish-time-fill").style.setProperty("--remaining", `${Math.min(100, seconds / 180 * 100)}%`);
+    document.querySelector("#finish-time-fill").style.setProperty("--remaining", `${Math.min(100, seconds / 150 * 100)}%`);
     document.querySelector("#finish-clock-card").classList.toggle("is-urgent", seconds > 0 && seconds <= 30);
     document.querySelector("#finish-clock-caption").textContent = !seconds
       ? "Clock says zero. Waiting for the server's cue."

@@ -108,7 +108,8 @@ try {
     Browser-Assert (Js "document.querySelector('#email-results').disabled && JSON.parse(localStorage.getItem('test-shared-state')).emailRecipient === 'manager@example.com' && !window.fixtureCalls.includes('quiz_admin_set_email')") 'Opening organizer controls preserves the saved recipient without changing it or claiming email was sent'
     $null = Js "document.querySelector('#start-round').click()"
     Wait-Js "document.querySelector('#quiz-dialog').open"
-    Browser-Assert (Js "document.querySelector('#quiz-timer').textContent.startsWith('2:') || document.querySelector('#quiz-timer').textContent === '3:00'") 'Organizer start opens the shared countdown'
+    Browser-Assert (Js "/^0:1[0-5]$/.test(document.querySelector('#quiz-timer').textContent) && document.querySelector('#timer-caption').textContent === 'this question'") 'Organizer start opens a 15-second question countdown instead of a three-minute timer'
+    Browser-Assert (Js "document.querySelector('#quiz-back').hidden && [...document.querySelectorAll('.question-dot')].every(e => e.disabled)") 'Live questions cannot be revisited or skipped through navigation dots'
     $null = Js "sessionStorage.removeItem('patchparty-organizer')"
     $null = Js "document.querySelector('.answer-option input').click()"
     Browser-Assert (Js "document.querySelector('#quiz-next').disabled && document.querySelector('#answer-options').disabled") 'Navigation waits until the selected answer is saved'
@@ -120,6 +121,10 @@ try {
             Wait-Js "!document.querySelector('#quiz-next').disabled"
         }
         $null = Js "document.querySelector('#quiz-next').click()"
+        if ($i -lt 9) {
+            $number = '{0:00}' -f ($i + 2)
+            Wait-Js "document.querySelector('#quiz-question-number').textContent.includes('QUESTION $number') && !document.querySelector('#quiz-next').disabled"
+        }
     }
     Wait-Js "location.pathname.endsWith('finish.html') && document.querySelector('#finish-countdown')?.textContent.includes(':')"
     Browser-Assert (Js "!document.querySelector('#finish-waiting').hidden && document.querySelector('#finish-thanks').hidden && document.querySelector('#thank-you-image').getAttribute('src') === null && document.querySelectorAll('#board-rows, #answer-options').length === 0") 'Playful waiting screen keeps scores, review, and the thank-you image hidden'
@@ -224,7 +229,7 @@ try {
     Browser-Assert (Js "document.querySelectorAll('#board-rows tr').length === 0 && document.querySelector('#winner-podium').children.length === 0 && sessionStorage.getItem('patchparty-organizer') === null") 'Organizer logout clears results and winners, removes the browser token, and revokes the server session'
     $null = Cdp 'Page.navigate' @{ url = $base }
     Wait-Js "document.querySelector('#edition')?.textContent.includes('COMPLETE')"
-    $null = Js "var s = JSON.parse(localStorage.getItem('test-shared-state')); s.endsAt = new Date(Date.now() + 2500).toISOString(); s.submittedAt = null; localStorage.setItem('test-shared-state', JSON.stringify(s))"
+    $null = Js "var s = JSON.parse(localStorage.getItem('test-shared-state')); s.endsAt = new Date(Date.now() + 2500).toISOString(); s.submittedAt = null; s.questionIndex = 0; s.questionStartedAt = new Date().toISOString(); localStorage.setItem('test-shared-state', JSON.stringify(s))"
     $null = Cdp 'Page.reload'
     Wait-Js "document.querySelector('#play-open')?.textContent.includes('Continue')"
     $null = Js "document.querySelector('#play-open').click()"
@@ -245,6 +250,37 @@ try {
     $null = Cdp 'Page.navigate' @{ url = ($base + 'finish.html') }
     Wait-Js "document.querySelector('#finish-error')?.textContent.includes('Open this page from your quiz round')"
     Browser-Assert (Js "document.querySelector('#finish-thanks').hidden && !document.querySelector('#thank-you-image').hasAttribute('src')") 'A missing round never fabricates completion or displays the meme'
+    $null = Cdp 'Emulation.setDeviceMetricsOverride' @{ width = 1440; height = 1150; deviceScaleFactor = 1; mobile = $false }
+    $null = Js "localStorage.setItem('test-shared-state', JSON.stringify({phase:'active', joined:true, name:'Timer Pal', answers:{}, questionIndex:0, startsAt:new Date().toISOString(), questionStartedAt:new Date().toISOString(), endsAt:new Date(Date.now()+150000).toISOString()})); sessionStorage.removeItem('patchparty-organizer')"
+    $null = Cdp 'Page.navigate' @{ url = $base }
+    Wait-Js "document.querySelector('#play-open')?.textContent.includes('Continue')"
+    $null = Js "document.querySelector('#play-open').click()"
+    Wait-Js "document.querySelector('#quiz-dialog').open"
+    $null = Js "window.initialQuestionDeadline = JSON.parse(localStorage.getItem('test-shared-state')).questionStartedAt"
+    Wait-Js "document.querySelector('#quiz-question-number').textContent.includes('QUESTION 02')" 20
+    Browser-Assert (Js "JSON.parse(localStorage.getItem('test-shared-state')).answers.q01 === undefined && document.querySelector('#answers-count').textContent === '0 of 10 answered'") 'An actual 15-second timeout advances automatically with no invented answer'
+    Wait-Js "!document.querySelector('#quiz-next').disabled"
+    $null = Js "document.querySelector('.answer-option input').click()"
+    Wait-Js "!document.querySelector('#quiz-next').disabled"
+    $null = Js "document.querySelector('#quiz-next').click()"
+    Wait-Js "document.querySelector('#quiz-question-number').textContent.includes('QUESTION 03') && !document.querySelector('#quiz-next').disabled"
+    Browser-Assert (Js "Number(document.querySelector('#quiz-timer').textContent.split(':')[1]) >= 14 && JSON.parse(localStorage.getItem('test-shared-state')).answers.q02 === 0") 'Players can advance early after a saved answer and receive a fresh question timer'
+    $deadline = Js "JSON.parse(localStorage.getItem('test-shared-state')).questionStartedAt"
+    $null = Cdp 'Page.reload'
+    Wait-Js "document.querySelector('#play-open')?.textContent.includes('Continue')"
+    $null = Js "document.querySelector('#play-open').click()"
+    Wait-Js "document.querySelector('#quiz-dialog').open && document.querySelector('#quiz-question-number').textContent.includes('QUESTION 03')"
+    Browser-Assert ((Js "JSON.parse(localStorage.getItem('test-shared-state')).questionStartedAt") -eq $deadline) 'Reload resumes the current question without resetting its timer'
+    Screenshot 'question-timer-desktop'
+    $null = Cdp 'Emulation.setDeviceMetricsOverride' @{ width = 320; height = 750; deviceScaleFactor = 1; mobile = $true }
+    Browser-Assert (Js "document.querySelector('#quiz-dialog').scrollWidth <= document.querySelector('#quiz-dialog').clientWidth && document.querySelector('.timer').getBoundingClientRect().right <= innerWidth") 'The question timer and quiz controls fit a narrow mobile screen'
+    Screenshot 'question-timer-mobile'
+    $null = Js "var s = JSON.parse(localStorage.getItem('test-shared-state')); s.questionStartedAt = new Date(Date.now()-31000).toISOString(); localStorage.setItem('test-shared-state', JSON.stringify(s))"
+    Wait-Js "document.querySelector('#quiz-question-number').textContent.includes('QUESTION 05')"
+    Browser-Assert (Js "document.querySelector('#answers-count').textContent === '1 of 10 answered'") 'Resuming after multiple deadlines skips expired questions while retaining saved answers'
+    $null = Js "var s = JSON.parse(localStorage.getItem('test-shared-state')); s.questionIndex = 9; s.questionStartedAt = new Date(Date.now()-14000).toISOString(); localStorage.setItem('test-shared-state', JSON.stringify(s))"
+    Wait-Js "location.pathname.endsWith('finish.html') && document.querySelector('#finish-waiting')"
+    Browser-Assert (Js "!document.querySelector('#finish-waiting').hidden && document.querySelector('#finish-thanks').hidden") 'Final-question timeout ends the quiz but keeps results behind the publication gate'
     Browser-Assert ($script:browserErrors.Count -eq 0) ('No uncaught JavaScript errors: ' + ($script:browserErrors -join ', '))
     Write-Host "All $script:browserChecks shared-browser checks passed."
 } catch {

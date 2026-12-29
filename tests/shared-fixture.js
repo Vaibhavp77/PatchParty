@@ -16,12 +16,21 @@
     const state = JSON.parse(localStorage.getItem("test-shared-state") || '{"phase":"lobby","answers":{},"joined":false,"emailRecipient":"manager@example.com"}');
     const questions = (await (await nativeFetch("./questions.json")).json()).slice(0, 10);
     const ended = state.endsAt && Date.now() >= Date.parse(state.endsAt);
+    state.questionIndex ??= 0;
+    if (state.phase === "active" && !state.submittedAt && state.questionStartedAt) {
+      while (state.questionIndex < 10 && Date.now() >= Math.min(Date.parse(state.questionStartedAt) + 15000, Date.parse(state.endsAt))) {
+        state.questionIndex++;
+        state.questionStartedAt = new Date(Date.parse(state.questionStartedAt) + 15000).toISOString();
+      }
+    }
+    const snapshot = () => ({
+      round: { id, status: ended ? "ended" : state.phase, joined: state.joined ? 1 : 0, capacity: 27, startsAt: state.startsAt, endsAt: state.endsAt, questionSeconds: 15, questions: state.phase === "lobby" ? [] : questions },
+      player: state.joined ? { name: state.name, answers: state.answers, submittedAt: state.submittedAt, questionIndex: state.questionIndex, questionEndsAt: state.questionStartedAt ? new Date(Math.min(Date.parse(state.questionStartedAt) + 15000, Date.parse(state.endsAt))).toISOString() : null } : null
+    });
     let result;
     if (name === "quiz_get_round") {
-      result = {
-        round: { id, status: ended ? "ended" : state.phase, joined: state.joined ? 1 : 0, capacity: 27, endsAt: state.endsAt, questions: state.phase === "lobby" ? [] : questions },
-        player: state.joined && args.p_member_token ? { name: state.name, answers: state.answers, submittedAt: state.submittedAt } : null
-      };
+      result = snapshot();
+      if (!args.p_member_token) result.player = null;
     } else if (name === "quiz_join_round") {
       window.fixtureJoin = args;
       state.joined = true;
@@ -50,12 +59,22 @@
       result = null;
     } else if (name === "quiz_admin_start_round") {
       state.phase = "active";
-      state.endsAt = new Date(Date.now() + 180000).toISOString();
+      state.startsAt = state.questionStartedAt = new Date().toISOString();
+      state.questionIndex = 0;
+      state.endsAt = new Date(Date.now() + 150000).toISOString();
       result = { endsAt: state.endsAt };
     } else if (name === "quiz_save_answer") {
       await new Promise((resolve) => setTimeout(resolve, 200));
+      Object.assign(state, JSON.parse(localStorage.getItem("test-shared-state")));
       state.answers[args.p_question_id] = args.p_choice;
       result = { saved: true };
+    } else if (name === "quiz_next_question") {
+      if (questions[state.questionIndex]?.id === args.p_question_id) {
+        state.questionIndex++;
+        state.questionStartedAt = new Date().toISOString();
+        if (state.questionIndex === 10) state.submittedAt = new Date().toISOString();
+      }
+      result = snapshot();
     } else if (name === "quiz_submit_round") {
       state.submittedAt = new Date().toISOString();
       result = { submitted: true };
