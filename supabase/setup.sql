@@ -437,9 +437,10 @@ $$;
 revoke all on function public.quiz_email_claim() from public, anon, authenticated;
 revoke all on function public.quiz_email_complete(uuid, uuid, text, text, text) from public, anon, authenticated;
 grant execute on function public.quiz_email_claim(), public.quiz_email_complete(uuid, uuid, text, text, text) to service_role;
-revoke all on function public.quiz_admin_set_email(uuid, text) from public;
+revoke all on function public.quiz_admin_set_email(uuid, text) from public, anon, authenticated;
 revoke all on function public.quiz_admin_queue_email(uuid, uuid) from public;
-grant execute on function public.quiz_admin_set_email(uuid, text), public.quiz_admin_queue_email(uuid, uuid) to anon, authenticated;
+grant execute on function public.quiz_admin_set_email(uuid, text) to service_role;
+grant execute on function public.quiz_admin_queue_email(uuid, uuid) to anon, authenticated;
 
 create or replace function public.quiz_my_result(p_member_token uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$

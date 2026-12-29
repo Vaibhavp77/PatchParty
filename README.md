@@ -75,11 +75,35 @@ Results use the recipient already saved in the private database, never in source
 
    Use `-SupabaseCli 'C:\path\to\supabase.exe'` when it is not on PATH, and `-ProjectRef` for another project. The script verifies the account and sender, installs the schema, uploads backend-only secrets, deploys the function, checks readiness, stores the scheduler token in Supabase Vault, and enables sending. Temporary plaintext setup files are removed.
 
-4. Configure the private recipient during project setup using the organizer-authenticated `quiz_admin_set_email` RPC, then confirm the read-only status in Organizer controls. New rounds queue automatically when started. For an already completed current round, **Email this completed round** queues its report once. Existing archives are not automatically sent merely by connecting the service.
+4. Configure the private recipient during backend project setup using `quiz_admin_set_email` with both backend service authorization and a valid organizer session, then confirm the read-only status in Organizer controls. Browser roles cannot call the legacy recipient-change API, even with an organizer session; stale pages cannot silently redirect future results. New rounds queue automatically when started. For an already completed current round, **Email this completed round** queues its report once. Existing archives are not automatically sent merely by connecting the service.
 
 Until setup succeeds, the UI explicitly shows **Email service setup pending**, not “sent.” The UI distinguishes queued, sending, accepted by the email service, and failed states; provider acceptance is not an inbox-delivery receipt. The queue prevents concurrent claims and re-sending accepted rounds, retries temporary failures with backoff, and uses the round UUID as Brevo's idempotency key. Claims stop after three attempts or the 20-minute retry window. Failed deliveries require checking the email service rather than blindly re-sending.
 
 The worker accepts only a private dispatch token. Public callers cannot read email settings, claim reports, or forge delivery acknowledgement. Brevo and Supabase service credentials never enter the browser. The emailed leaderboard link still requires the organizer password.
+
+### Local sender with Brevo IP restrictions enabled
+
+If Brevo requires authorized API IPs, the Supabase Edge Function's changing outgoing IPs may be blocked. Instead, authorize this PC's exact public IP in Brevo and use the local sender. Leave IP blocking enabled. Save the verified sender credential as above, then run:
+
+```powershell
+.\scripts\connect-local-results-email.ps1 -DenoPath 'C:\path\to\deno.exe' -SupabaseCli 'C:\path\to\supabase.exe'
+```
+
+The setup uses your authenticated Supabase CLI to save a Windows-encrypted backend service credential outside the repository. It verifies Brevo access and sender status before enabling email, replaces the server cron schedule with a per-user Windows scheduled task, and reuses the same private queue, report formatter, and duplicate protection. No HTTP listener is opened. The task runs every minute and at sign-in, only while this PC is on, online, and you are signed in. It does not send archived rounds automatically.
+
+The local sender checks Brevo access before claiming a report, so an IP block does not consume delivery attempts. If the public IP changes, authorize the new exact IP in Brevo. Reports queued while the PC is offline are picked up when it returns. Check `%LOCALAPPDATA%\PatchParty\results-email-status.json` and the `PatchParty-Results-PROJECTREF` task in Windows Task Scheduler for status. Credentials are readable only by the Windows account that encrypted them. Disabling the scheduled task pauses local sending; it does not mark queued emails as sent.
+
+### Send through a configured Classic Outlook account
+
+Verifying an email address in Brevo does not authorize Brevo to send as a corporate domain. If you cannot authenticate that domain, use your configured Classic Outlook account instead:
+
+```powershell
+.\scripts\connect-local-results-email.ps1 -DenoPath 'C:\path\to\deno.exe' -SupabaseCli 'C:\path\to\supabase.exe' -Transport Outlook -SenderEmail 'YOUR-CONFIGURED-OUTLOOK-ADDRESS'
+```
+
+Classic Outlook must have that exact account configured and be online. The sender uses the account's normal mail connection; it does not send the report through Brevo or change API IP restrictions. New Outlook without Classic Outlook COM support is not supported. The PC must remain online and signed in, and Outlook's programmatic-access policy must permit sending.
+
+The same private queue, polished HTML, and CSV are used. The Outlook bridge checks Sent Items and Outbox for both the round-specific marker and the exact resolved SMTP recipient before sending, and reuses only a matching report draft after interruption. A report previously sent to a different address does not suppress an explicitly authorized copy to the corrected address. An acknowledgement means Outlook accepted the report into its outgoing pipeline, not proof of inbox delivery. The worker does not claim reports when Outlook is offline or the account is unavailable.
 
 ## Question coverage
 
@@ -118,6 +142,9 @@ Another 120 questions add BitLocker Management, ClientFX (client installation, u
 .\tests\shared-browser.ps1
 .\tests\shared-database.ps1 -PostgresBin 'C:\path\to\pgsql\bin'
 deno test tests\results-email.test.ts
+deno test tests\local-results-worker.test.ts
+deno test tests\outlook-results-worker.test.ts
+.\tests\outlook-report-identity.ps1
 ```
 
 Browser tests use installed Chrome/Edge, a temporary loopback static server under `/PatchParty/`, and a test-only transport fixture injected through CDP. They exercise practice without configuration, required-ID registration, organizer start, save-before-navigation, timer-only finish, private leaderboard authentication/revocation, escaped names, CSV, and mobile layouts. Database tests also verify anonymous and forged-token denial, ID validation, and removal of the legacy public-results API. No fake scores are loaded by production pages.

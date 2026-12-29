@@ -29,9 +29,9 @@ function Sql([string]$query, [string]$role = 'anon') {
 function Json([string]$query, [string]$role = 'anon') {
     return (Sql $query $role | ConvertFrom-Json)
 }
-function Must-Fail([string]$query, [string]$pattern, [string]$message) {
+function Must-Fail([string]$query, [string]$pattern, [string]$message, [string]$role = 'anon') {
     $failed = $false
-    try { $null = Sql $query }
+    try { $null = Sql $query $role }
     catch {
         if ($_.Exception.Message -notmatch $pattern) { throw }
         $failed = $true
@@ -62,9 +62,11 @@ try {
     Db-Assert ((Json "select public.quiz_admin_login('wrong');").error -match 'not correct') 'Incorrect organizer password is rejected'
     $admin = (Json "select public.quiz_admin_login('local-test-password-not-for-production');").token
     Db-Assert ([bool]$admin) 'Organizer can obtain a server-side session'
-    Must-Fail "select public.quiz_admin_set_email(gen_random_uuid(), 'manager@example.com');" 'session expired' 'Only organizers can change the email recipient'
-    Must-Fail "select public.quiz_admin_set_email('$admin', 'invalid');" 'valid recipient' 'Invalid email recipients are rejected'
-    $emailConfig = Json "select public.quiz_admin_set_email('$admin', 'manager@example.com');"
+    Must-Fail "select public.quiz_admin_set_email(gen_random_uuid(), 'manager@example.com');" 'permission denied' 'Public clients cannot change the email recipient'
+    Must-Fail "select public.quiz_admin_set_email('$admin', 'other@example.com');" 'permission denied' 'Even an organizer browser session cannot redirect the saved recipient through the legacy API'
+    Must-Fail "select public.quiz_admin_set_email(gen_random_uuid(), 'manager@example.com');" 'session expired' 'Backend recipient configuration still requires organizer authentication' service_role
+    Must-Fail "select public.quiz_admin_set_email('$admin', 'invalid');" 'valid recipient' 'Invalid email recipients are rejected' service_role
+    $emailConfig = Json "select public.quiz_admin_set_email('$admin', 'manager@example.com');" service_role
     Db-Assert ($emailConfig.email.recipient -eq 'manager@example.com' -and -not $emailConfig.email.enabled) 'Recipient is saved privately without falsely enabling an unconnected email service'
     Must-Fail 'select * from quiz_private.email_settings;' 'permission denied' 'Participants cannot read the manager email address'
     Must-Fail 'select public.quiz_email_claim();' 'permission denied' 'Public callers cannot claim private results for email'
@@ -191,6 +193,7 @@ try {
       create function public.quiz_join_round(uuid,text) returns jsonb language sql as 'select jsonb_build_object(''legacy'',true)';" postgres
     Install-Schema
     Db-Assert ((Json "select public.quiz_leaderboard('$round', '$admin');").rows.Count -eq 27) 'Re-running setup preserves existing results, including historical players without IDs'
+    Must-Fail "select public.quiz_admin_set_email('$admin', 'other@example.com');" 'permission denied' 'Re-running setup does not reopen browser recipient changes'
     Db-Assert ((Sql "select to_regprocedure('public.quiz_leaderboard(uuid)') is null and to_regprocedure('public.quiz_join_round(uuid,text)') is null;" postgres) -eq 't') 'Migration removes old public leaderboard and ID-optional join overloads'
     $newQuestions = @($source | Select-Object -Skip 360)
     $newScoringCorrect = $true
