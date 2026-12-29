@@ -10,14 +10,16 @@
   <title>Patch Party — Big Friday energy</title>
   <link rel="icon" href="./wwwroot/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css?v=name-only-1">
-  <link rel="stylesheet" href="./party-lounge.css?v=hindi-charcha-1">
+  <link rel="stylesheet" href="./page-experience.css?v=cloud-party-1">
+  <link rel="stylesheet" href="./party-lounge.css?v=cloud-party-1">
   <script src="./supabase-config.js" defer></script>
   <script src="./shared-api.js" defer></script>
   <script src="./celebration.js" defer></script>
-  <script src="./party-lounge.js?v=hindi-charcha-1" defer></script>
+  <script src="./party-lounge.js?v=cloud-party-1" defer></script>
+  <script src="./page-experience.js?v=cloud-party-1" defer></script>
   <script src="./shared-quiz.js?v=team-chaos-1" defer></script>
 </head>
-<body>
+<body class="home-page">
   <div class="page-noise" aria-hidden="true"></div>
   <header class="site-header wrap">
     <a class="brand" href="./" aria-label="Patch Party home"><span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>patch<span class="brand-light">party</span><span class="brand-dot">.</span></span></a>
@@ -25,10 +27,11 @@
     <span class="header-pill"><span class="live-dot"></span> Friday mode: ON</span>
   </header>
   <main class="wrap">
-    <div class="party-host-ribbon"><b>KEYUR + SUDHEENDRA PRESENT</b><span>A team quiz. An unnecessarily dramatic production.</span></div>
     <section class="hero" aria-labelledby="hero-title">
-      <div class="hero-copy"><div class="eyebrow"><span class="little-star" aria-hidden="true">✦</span> YOUR TEAM'S FRIDAY RESET</div><h1 id="hero-title">Small quiz.<br><span>Big Friday energy.</span></h1><p>Close the status tracker. Bring your curious side.<br>Ten easy ConfigMgr questions. Your team. A little friendly competition.</p><div class="hero-meta"><span><span class="meta-symbol" aria-hidden="true">◷</span> 15 seconds per question</span><span><span class="meta-symbol" aria-hidden="true">▦</span> 10 quick picks</span><span><span class="meta-symbol" aria-hidden="true">✓</span> Zero pressure</span></div><span class="hero-nudge"><span aria-hidden="true">↗</span> Not another meeting. Your mini break.</span></div>
-      <div class="hero-art" aria-hidden="true"><span class="orbit orbit-one"></span><span class="orbit orbit-two"></span><span class="energy-spark energy-spark-one">✦</span><span class="energy-spark energy-spark-two">+</span><span class="art-pill pill-top"><span class="green-dot"></span> Team energy: loading…</span><div class="terminal"><div class="terminal-top"><span></span><span></span><span></span><b>friday-mode.config</b></div><div class="terminal-body"><span class="code-muted">// a very different deployment</span><br><span class="code-purple">const</span> friday = {<br>&nbsp; teamwork: <span class="code-green">"on"</span>,<br>&nbsp; overthinking: <span class="code-orange">"off"</span>,<br>&nbsp; questions: <span class="code-purple">10</span><br>};<br><span class="code-muted">&gt; let's do this</span></div></div><div class="art-sticker"><span>✓</span><div>Brain break, upgraded.<small>Same team. Different kind of sync.</small></div></div></div>
+      <div class="hero-copy"><div class="eyebrow"><span class="little-star" aria-hidden="true">✦</span> YOUR TEAM'S FRIDAY RESET</div><h1 id="hero-title">Small quiz.<br><span>Big Friday energy.</span></h1><p>Close the status tracker. Bring your curious side.<br>Ten easy ConfigMgr questions. A very unserious team break.</p><div class="hero-meta"><span><span class="meta-symbol" aria-hidden="true">◷</span> 15 seconds per question</span><span><span class="meta-symbol" aria-hidden="true">▦</span> 10 quick picks</span><span><span class="meta-symbol" aria-hidden="true">✓</span> Zero pressure</span></div>
+        <div class="hype-control"><div class="hype-topline"><span>JUST-FOR-FUN HYPE METER</span><button id="hype-boost" type="button">Add some Friday &#8599;</button></div><div id="hype-meter" class="hype-meter" role="progressbar" aria-label="Just-for-fun hype, not a game statistic" aria-valuemin="0" aria-valuemax="100" aria-valuenow="25"><span id="hype-fill"></span></div><p id="hype-note" role="status">Warming up the good vibes.</p></div>
+      </div>
+      <div class="hero-art party-manager-hero"><span class="orbit orbit-one" aria-hidden="true"></span><span class="orbit orbit-two" aria-hidden="true"></span><span class="energy-spark energy-spark-one" aria-hidden="true">✦</span><span class="energy-spark energy-spark-two" aria-hidden="true">+</span><span class="art-pill pill-top" aria-hidden="true"><span class="green-dot"></span> management.exe: off duty</span><div data-party-managers></div><span class="manager-stage-note" aria-hidden="true">small window. full-time nautanki. &#8599;</span></div>
     </section>
     <section class="dashboard-grid" aria-label="This week's team challenge">
       <article class="quest-card">
@@ -48,7 +51,23 @@
     </section>
     <section class="party-lounge" data-party-lounge aria-label="Team comedy lounge"></section>
     <section class="lower-grid">
-      <article class="topics-card"><div class="section-mini-heading"><h3>A whole console of possibilities</h3><span>15 TOPIC AREAS</span></div><div class="topic-tags"><span><i class="tag-dot lavender"></i>Software updates</span><span><i class="tag-dot mint"></i>OSD</span><span><i class="tag-dot peach"></i>App management</span><span><i class="tag-dot blue"></i>Core infrastructure</span><span><i class="tag-dot mint"></i>Endpoint Protection</span><span><i class="tag-dot lavender"></i>Device compliance</span><span><i class="tag-dot blue"></i>MECM console</span><span><i class="tag-dot peach"></i>Clients &amp; content</span><span><i class="tag-dot lavender"></i>BitLocker</span><span><i class="tag-dot mint"></i>ClientFX</span><span><i class="tag-dot peach"></i>Task sequences</span><span><i class="tag-dot blue"></i>Microsoft 365 Apps</span><span><i class="tag-dot mint"></i>Third-party apps</span><span><i class="tag-dot lavender"></i>Co-management</span><span><i class="tag-dot blue"></i>Reporting &amp; monitoring</span></div><p><span id="bank-count">480</span> easy questions. Plenty of &ldquo;I knew that!&rdquo; energy.</p></article>
+      <article class="topics-card"><div class="section-mini-heading"><h3>Pick your brain's next adventure.</h3><span>15 TOPIC AREAS</span></div><div class="topic-tags">
+        <button type="button" aria-pressed="false" data-topic-note="Software updates: patches, not panic."><i class="tag-dot lavender"></i>Software updates</button>
+        <button type="button" aria-pressed="false" data-topic-note="OSD: a fresh start, without the Monday feeling."><i class="tag-dot mint"></i>OSD</button>
+        <button type="button" aria-pressed="false" data-topic-note="App management: a little install, a little uninstall, a lot of personality."><i class="tag-dot peach"></i>App management</button>
+        <button type="button" aria-pressed="false" data-topic-note="Core infrastructure: backstage heroes of the console."><i class="tag-dot blue"></i>Core infrastructure</button>
+        <button type="button" aria-pressed="false" data-topic-note="Endpoint Protection: good vibes, suspicious files not invited."><i class="tag-dot mint"></i>Endpoint Protection</button>
+        <button type="button" aria-pressed="false" data-topic-note="Device compliance: even laptops have a dress code."><i class="tag-dot lavender"></i>Device compliance</button>
+        <button type="button" aria-pressed="false" data-topic-note="MECM console: your usual workspace, with less ticket pressure."><i class="tag-dot blue"></i>MECM console</button>
+        <button type="button" aria-pressed="false" data-topic-note="Clients and content: making sure the right stuff reaches the right place."><i class="tag-dot peach"></i>Clients &amp; content</button>
+        <button type="button" aria-pressed="false" data-topic-note="BitLocker: keeping the data safe, not locking away the snacks."><i class="tag-dot lavender"></i>BitLocker</button>
+        <button type="button" aria-pressed="false" data-topic-note="ClientFX: the client-side plot twist."><i class="tag-dot mint"></i>ClientFX</button>
+        <button type="button" aria-pressed="false" data-topic-note="Task sequences: a plan that actually follows its own steps."><i class="tag-dot peach"></i>Task sequences</button>
+        <button type="button" aria-pressed="false" data-topic-note="Microsoft 365 Apps: keeping the everyday tools party-ready."><i class="tag-dot blue"></i>Microsoft 365 Apps</button>
+        <button type="button" aria-pressed="false" data-topic-note="Third-party apps: special guests on the update list."><i class="tag-dot mint"></i>Third-party apps</button>
+        <button type="button" aria-pressed="false" data-topic-note="Co-management: teamwork, but for devices."><i class="tag-dot lavender"></i>Co-management</button>
+        <button type="button" aria-pressed="false" data-topic-note="Reporting and monitoring: dashboards with the receipts."><i class="tag-dot blue"></i>Reporting &amp; monitoring</button>
+      </div><p id="topic-note" role="status">Tap a topic chip. Find your Friday specialty.</p><p><span id="bank-count">480</span> easy questions. Plenty of &ldquo;I knew that!&rdquo; energy.</p></article>
       <article class="next-card"><div class="calendar-icon" aria-hidden="true"><span>EACH</span><b>15s</b></div><div><span class="eyebrow">SHARED ROUND STATUS</span><h3 id="countdown-label">Waiting for the organizer</h3><p id="countdown-note">Join the lobby first. The organizer starts the round.</p></div><span class="next-arrow" aria-hidden="true">↗</span></article>
     </section>
     <section class="how-section" id="how-it-works" aria-labelledby="how-title"><div class="how-title"><span class="eyebrow">LESS PROCESS. MORE PLAY.</span><h2 id="how-title">Show up. Guess smart. Celebrate.</h2></div><div class="steps"><article><span class="step-number">01</span><div><h3>Claim your spot</h3><p>Enter a name your team knows. You're ready for the lobby.</p></div></article><article><span class="step-number">02</span><div><h3>Trust that first instinct</h3><p>Ten easy questions. Up to 15 seconds each. Move ahead after answering, or advance automatically when time runs out. No going back.</p></div></article><article><span class="step-number">03</span><div><h3>Take a well-earned breather</h3><p>Submit, watch the timer, then enjoy a thank-you at the finish. Only your organizer can open team results.</p></div></article></div></section>

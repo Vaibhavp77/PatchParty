@@ -22,6 +22,23 @@
   function medalArt(rank) {
     return `<svg class="medal-emblem" viewBox="0 0 140 160" aria-hidden="true" focusable="false"><path class="medal-ribbon" d="M37 9h27l12 52-24 10ZM76 9h27L89 71l-25-10Z"/><circle class="medal-edge" cx="70" cy="94" r="51"/><circle class="medal-face" cx="70" cy="94" r="42"/><path class="medal-star" d="m70 59 9 19 21 3-15 15 3 21-18-10-18 10 3-21-15-15 21-3Z"/><text x="70" y="103" text-anchor="middle">${rank}</text></svg>`;
   }
+  function filterResults() {
+    const query = $("#board-search").value.trim().toLocaleLowerCase();
+    const rows = [...$("#board-rows").rows].filter((row) => row.querySelector("th"));
+    let visible = 0;
+    rows.forEach((row) => {
+      row.hidden = !row.querySelector("th").textContent.toLocaleLowerCase().includes(query);
+      if (!row.hidden) visible++;
+    });
+    $("#board-filter-count").textContent = `Showing ${visible} of ${rows.length} teammates`;
+    $("#board-search-empty").hidden = !rows.length || visible > 0;
+  }
+  $("#board-search").addEventListener("input", filterResults);
+  $("#board-density").addEventListener("click", () => {
+    const compact = $("#board-table-wrap").classList.toggle("is-compact");
+    $("#board-density").setAttribute("aria-pressed", String(compact));
+    $("#board-density").textContent = compact ? "Roomy rows" : "Compact rows";
+  });
   function renderResults() {
     const signature = JSON.stringify({ roundId: board.roundId, rows: board.rows });
     if (signature === renderedResults) return;
@@ -35,6 +52,7 @@
     $("#winner-podium").innerHTML = winners;
     $("#board-winners").hidden = !winners;
     $("#board-rows").innerHTML = board.rows.length ? board.rows.map((row) => `<tr><td><span class="rank-badge ${medals[row.rank] ? `medal-${medals[row.rank].toLowerCase()}` : ""}"${medals[row.rank] ? ` aria-label="${medals[row.rank]} medal, rank ${row.rank}"` : ""}>${row.rank}</span></td><th scope="row">${escape(row.name)}</th><td class="score-cell">${row.score} / ${row.total}</td><td class="time-cell">${duration(row)}</td><td>${row.answered} / 10</td><td><span class="finish-badge">${row.submitted ? "Submitted" : "Time expired"}</span></td></tr>`).join("") : `<tr><td colspan="6">No participants registered for this round.</td></tr>`;
+    filterResults();
   }
   function syncMotionPreference() {
     $("#medal-motion").hidden = motionPreference.matches;
@@ -59,6 +77,9 @@
     $("#board-winners").hidden = true;
     renderedResults = "";
     $("#board-summary").textContent = "";
+    $("#board-search").value = "";
+    $("#board-filter-count").textContent = "";
+    $("#board-search-empty").hidden = true;
     $("#my-review").hidden = true;
     $("#my-review-items").replaceChildren();
     $("#board-login-error").textContent = message;

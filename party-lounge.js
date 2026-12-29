@@ -76,86 +76,73 @@
   let selected = -1;
   let lastLobby = null;
   let cups = 0;
-  let managerTicks = 0;
+  let cloudChannel = "team";
+  let managerScene = null;
+  let managerPart = 1;
   const variants = cast.map(() => Math.floor(castTurn / cast.length));
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
 
   lounge.innerHTML = `
-    <header class="party-lounge-heading">
-      <div><span class="eyebrow">THE TEAM'S VERY UNOFFICIAL GROUP CHAT</span><h2>Same team. Zero seriousness.</h2><p id="party-lobby-status">New jokes on every lobby reboot. Chai not included.</p></div>
-      <button id="party-pause" class="party-control" type="button" aria-pressed="false">Pause the madness</button>
-    </header>
-    <div class="party-lounge-grid">
-      <article class="party-spotlight" aria-labelledby="party-person">
-        <div class="party-card-top"><span class="party-channel"><i class="party-status-dot" aria-hidden="true"></i> LIVE FROM THE CHAI SERVER</span><span id="party-cast-count" class="party-count"></span></div>
-        <div class="party-person-row"><span id="party-initials" class="party-avatar" aria-hidden="true"></span><div><span id="party-person-role" class="party-micro"></span><h3 id="party-person"></h3></div><span class="party-spark" aria-hidden="true">&#10038;</span></div>
-        <p id="party-crew-joke" class="party-crew-joke"></p>
-        <div class="party-actions"><button id="party-next" class="button button-purple" type="button">Next teammate &#8635;</button><button id="party-chai" class="party-control" type="button">Deploy chai &#9749;</button></div>
-        <p id="party-chai-status" class="party-logline" role="status">Imaginary office sitcom. Very real team energy.</p>
-      </article>
-      <article class="party-meme" aria-label="English, Hindi and Hinglish meme channel">
-        <div class="party-meme-tag"><span>THE MEME DEPARTMENT</span><span id="party-meme-language"></span></div>
-        <p id="party-meme-setup"></p>
-        <div class="party-meme-scene" aria-hidden="true"><span class="party-scene-star">&#10022;</span><span class="party-face"><i></i><i></i><b></b></span><span class="party-scene-bubble">...</span></div>
-        <p id="party-meme-punch"></p>
-        <div class="party-meme-footer"><span id="party-meme-caption"></span><button id="party-meme-next" class="party-control" type="button" aria-label="Show another meme">Next meme &#8599;</button></div>
-      </article>
+    <div class="party-lounge-copy">
+      <span class="eyebrow">OFF DUTY. ON CLOUD NINE.</span>
+      <h2 id="party-cloud-title">Today's forecast:<br><span>100% nonsense.</span></h2>
+      <p id="party-lobby-status">A little team banter, a little brain buffering. Zero meeting invites.</p>
+      <div class="party-channels" aria-label="Choose a joke channel"><button id="party-next" type="button" aria-pressed="true">Team banter</button><button id="party-meme-next" type="button" aria-pressed="false">Brain buffering</button></div>
+      <div class="party-actions"><button id="party-chai" class="party-control" type="button">Deploy chai &#9749;</button><button id="party-pause" class="party-control" type="button" aria-pressed="false">Pause the clouds</button></div>
+      <p id="party-chai-status" class="party-logline" role="status">Fictional jokes. Real chai cravings.</p>
     </div>
-    <details class="party-cast"${document.querySelector("#play-open") ? " open" : ""}>
-      <summary><span>Meet the comedy cast <b>${cast.length} familiar faces</b></span><small>Tap a name. Start some harmless chaos.</small></summary>
-      <div id="party-cast-buttons" class="party-cast-buttons" aria-label="Choose a teammate for a joke"></div>
-      <p class="party-cast-note">This is the comedy cast, not the registered-player list. Only your organizer sees actual team results.</p>
-    </details>
+    <div class="party-cloud-stage" role="region" aria-roledescription="carousel" aria-labelledby="party-cloud-title">
+      <span class="party-weather-sticker" aria-hidden="true">&#10022; chance of samosas</span>
+      <div class="party-cloud-drift"><article id="party-cloud" class="party-cloud">
+        <div class="party-cloud-top"><span class="party-channel"><i class="party-status-dot" aria-hidden="true"></i><span id="party-channel-label">LIVE FROM THE CHAI SERVER</span></span><span class="party-cloud-face" aria-hidden="true">&#9685; &#8255; &#9685;</span></div>
+        <div id="party-cloud-content">
+          <div id="party-team-slide"><p id="party-crew-joke" class="party-crew-joke"></p><span class="party-cloud-caption">Imaginary office sitcom. Real Friday energy.</span></div>
+          <div id="party-meme-slide" hidden><span id="party-meme-language" class="party-cloud-language"></span><p id="party-meme-setup"></p><p id="party-meme-punch"></p><span id="party-meme-caption" class="party-cloud-caption"></span></div>
+        </div>
+        <button id="party-cloud-next" class="party-cloud-next" type="button">Another cloud <span aria-hidden="true">&#8594;</span></button>
+      </article></div>
+      <span class="party-cloud-signoff" aria-hidden="true">sent from my last brain cell &#8599;</span>
+    </div>
     <p id="party-announcement" class="sr-only" role="status" aria-atomic="true"></p>`;
   const terminal = document.createElement("details");
   terminal.id = "party-console";
   terminal.className = "party-console";
   terminal.innerHTML = `
-    <summary><span class="party-console-lights" aria-hidden="true"><i></i><i></i><i></i></span><span class="party-console-title">Keyur + Sudheendra<small>chai-pe-charcha.js</small></span><span class="party-console-toggle" aria-hidden="true">+</span></summary>
+    <summary><span class="party-console-lights" aria-hidden="true"><i></i><i></i><i></i></span><span class="party-console-title">Keyur + Sudheendra<small>tiny window. big bakbak.</small></span><span class="party-console-toggle" aria-hidden="true">+</span></summary>
     <div class="party-console-body">
-      <div class="party-console-status"><span class="party-status-dot" aria-hidden="true"></span><span id="party-manager-scene"></span><span class="party-console-language">HINDI BANTER</span></div>
+      <div class="party-console-status"><span id="party-manager-scene"></span><span id="party-manager-part"></span></div>
       <div id="party-manager-dialogue" class="party-dialogue" lang="hi-Latn">
-        <article><span class="party-console-name">01 &middot; Keyur</span><p id="party-keyur-joke"></p></article>
-        <article><span class="party-console-name">02 &middot; Sudheendra</span><p id="party-sudheendra-joke"></p></article>
-        <article><span class="party-console-name">03 &middot; Keyur</span><p id="party-keyur-reply"></p></article>
-        <article class="party-punchline"><span class="party-console-name">04 &middot; Sudheendra</span><p id="party-sudheendra-reply"></p></article>
+        <article><span class="party-console-name">Keyur</span><p id="party-keyur-joke"></p></article>
+        <article><span class="party-console-name">Sudheendra</span><p id="party-sudheendra-joke"></p></article>
       </div>
-      <div class="party-console-bottom"><p class="party-console-command">&gt; charcha.run({ chai: true });<span class="party-console-cursor" aria-hidden="true">_</span></p><div class="party-console-actions"><button id="party-manager-pause" type="button" aria-pressed="false">Ruko zara</button><button id="party-manager-next" type="button">Agla scene chalao &#8635;</button></div></div>
-      <p class="party-console-footnote">// imaginary dialogue. actual Friday energy.</p>
+      <div class="party-console-actions"><button id="party-manager-pause" type="button" aria-pressed="false">Ruko zara</button><button id="party-manager-next" type="button">Aage bolo &#8594;</button></div>
+      <p class="party-console-footnote">// fictional Hindi banter. hover to stop the dance.</p>
     </div>`;
-  terminal.open = read("patchparty-comedy-inline-console") !== "closed";
-  const terminalSlot = document.createElement("section");
-  terminalSlot.className = "wrap party-console-slot";
-  terminalSlot.setAttribute("aria-label", "Keyur and Sudheendra's Hindi comedy");
-  terminalSlot.append(terminal);
-  document.querySelector("main").before(terminalSlot);
-  terminal.addEventListener("toggle", () => write("patchparty-comedy-inline-console", terminal.open ? "open" : "closed"));
+  terminal.open = read("patchparty-comedy-mini-console") !== "closed";
+  document.querySelector("[data-party-managers]").append(terminal);
+  terminal.addEventListener("toggle", () => write("patchparty-comedy-mini-console", terminal.open ? "open" : "closed"));
   const $ = (selector) => document.querySelector(selector);
-  const roster = $("#party-cast-buttons");
-  cast.forEach((person, index) => {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = `party-name${person.manager ? " party-name-manager" : ""}`;
-    button.textContent = person.name;
-    button.setAttribute("aria-pressed", "false");
-    if (person.manager) button.setAttribute("aria-label", `${person.name}, manager`);
-    button.addEventListener("click", () => showPerson(index, true));
-    roster.append(button);
-  });
+  function showCloud(channel, announce = false) {
+    cloudChannel = channel;
+    $("#party-team-slide").hidden = channel !== "team";
+    $("#party-meme-slide").hidden = channel !== "meme";
+    $("#party-next").setAttribute("aria-pressed", String(channel === "team"));
+    $("#party-meme-next").setAttribute("aria-pressed", String(channel === "meme"));
+    $("#party-channel-label").textContent = channel === "team" ? "LIVE FROM THE CHAI SERVER" : "THE MEME DEPARTMENT";
+    const content = $("#party-cloud-content");
+    content.getAnimations().forEach((animation) => animation.cancel());
+    if (!paused && !motion.matches) content.animate([{ opacity: 0, transform: "translateX(26px)" }, { opacity: 1, transform: "translateX(0)" }], { duration: 500, easing: "ease-out" });
+    if (announce) {
+      $("#party-announcement").lang = channel === "team" ? "en" : $("#party-meme-punch").lang;
+      $("#party-announcement").textContent = channel === "team" ? $("#party-crew-joke").textContent : `${$("#party-meme-setup").textContent} ${$("#party-meme-punch").textContent}`;
+    }
+  }
   function showPerson(index, announce = false) {
     const person = cast[index];
     selected = index;
     const line = person.lines[variants[index]++ % person.lines.length];
-    $("#party-person").textContent = person.name;
-    $("#party-person-role").textContent = person.manager ? "MANAGEMENT CAMEO. CHAI-APPROVED." : "TODAY'S IMAGINARY OFFICE SITCOM";
-    $("#party-initials").textContent = person.name.slice(0, 2).toUpperCase();
-    $("#party-cast-count").textContent = `${String(index + 1).padStart(2, "0")} / ${cast.length}`;
     $("#party-crew-joke").textContent = line;
-    [...roster.children].forEach((button, i) => button.setAttribute("aria-pressed", String(i === index)));
-    if (announce) {
-      $("#party-announcement").lang = "en";
-      $("#party-announcement").textContent = line;
-    }
+    showCloud("team", announce);
   }
   function nextPerson(announce = false) {
     let index = castTurn++ % cast.length;
@@ -164,17 +151,18 @@
     write("patchparty-comedy-cast", castTurn);
   }
   function nextManagers(announce = false) {
-    managerTicks = 0;
-    const scene = managerScenes[managerTurn % managerScenes.length];
-    $("#party-manager-scene").textContent = `// ${scene.title}`;
-    ["#party-keyur-joke", "#party-sudheendra-joke", "#party-keyur-reply", "#party-sudheendra-reply"].forEach((selector, index) => {
-      $(selector).textContent = scene.lines[index];
-    });
-    managerTurn++;
-    write("patchparty-comedy-managers", managerTurn);
+    if (!managerScene || managerPart === 1) {
+      managerScene = managerScenes[managerTurn++ % managerScenes.length];
+      managerPart = 0;
+      write("patchparty-comedy-managers", managerTurn);
+    } else managerPart = 1;
+    $("#party-manager-scene").textContent = `// ${managerScene.title}`;
+    $("#party-manager-part").textContent = `${managerPart + 1} / 2`;
+    $("#party-keyur-joke").textContent = managerScene.lines[managerPart * 2];
+    $("#party-sudheendra-joke").textContent = managerScene.lines[managerPart * 2 + 1];
     if (announce) {
       $("#party-announcement").lang = "hi-Latn";
-      $("#party-announcement").textContent = scene.lines.map((line, index) => `${index % 2 ? "Sudheendra" : "Keyur"}: ${line}`).join(" ");
+      $("#party-announcement").textContent = `Keyur: ${$("#party-keyur-joke").textContent} Sudheendra: ${$("#party-sudheendra-joke").textContent}`;
     }
   }
   function nextMeme(announce = false) {
@@ -184,22 +172,19 @@
     $("#party-meme-setup").lang = $("#party-meme-punch").lang = meme.lang;
     $("#party-meme-caption").textContent = meme.caption;
     $("#party-meme-language").textContent = { en: "ENGLISH", hi: "हिन्दी", "hi-Latn": "HINGLISH" }[meme.lang];
-    $(".party-meme").dataset.mood = meme.mood;
     write("patchparty-comedy-memes", memeTurn);
-    if (announce) {
-      $("#party-announcement").lang = meme.lang;
-      $("#party-announcement").textContent = `${meme.setup} ${meme.punch}`;
-    }
+    showCloud("meme", announce);
   }
   function syncPause() {
     const stopped = paused || motion.matches;
     document.body.classList.toggle("party-paused", stopped);
     $("#party-pause").setAttribute("aria-pressed", String(stopped));
-    $("#party-pause").textContent = motion.matches ? "Autoplay off: reduced motion" : paused ? "Resume the madness" : "Pause the madness";
+    $("#party-pause").textContent = motion.matches ? "Reduced motion: on" : paused ? "Resume the clouds" : "Pause the clouds";
     $("#party-pause").disabled = motion.matches;
     $("#party-manager-pause").setAttribute("aria-pressed", String(stopped));
-    $("#party-manager-pause").textContent = motion.matches ? "Autoplay off: reduced motion" : paused ? "Banter chalu karo" : "Ruko zara";
+    $("#party-manager-pause").textContent = motion.matches ? "Motion off" : paused ? "Banter chalu karo" : "Ruko zara";
     $("#party-manager-pause").disabled = motion.matches;
+    if (stopped) $("#party-cloud-content").getAnimations().forEach((animation) => animation.cancel());
   }
   function togglePause() {
     paused = !paused;
@@ -212,6 +197,7 @@
   $("#party-next").addEventListener("click", () => nextPerson(true));
   $("#party-manager-next").addEventListener("click", () => nextManagers(true));
   $("#party-meme-next").addEventListener("click", () => nextMeme(true));
+  $("#party-cloud-next").addEventListener("click", () => cloudChannel === "team" ? nextPerson(true) : nextMeme(true));
   $("#party-chai").addEventListener("click", () => {
     cups++;
     const reports = ["Chai deployed. Samosa dependency missing.", "Build succeeded. Biscuit integration in progress.", "Morale patched. Kettle requesting a promotion.", "Chai autoscaling enabled. Cups entering the chat."];
@@ -223,21 +209,20 @@
     if (typeof id !== "string" || id === lastLobby) return;
     lastLobby = id;
     nextPerson();
+    managerScene = null;
     nextManagers();
-    nextMeme();
     $("#party-lobby-status").textContent = "Fresh lobby. Comedy cache cleared. New nonsense deployed.";
   });
+  nextMeme();
   nextPerson();
   nextManagers();
-  nextMeme();
   syncPause();
   document.body.classList.add("party-ready");
   setInterval(() => {
     if (paused || motion.matches || document.hidden || document.querySelector("dialog[open]") ||
       document.body.classList.contains("finish-still") || document.activeElement?.matches("input, textarea, select") ||
       lounge.matches(":hover, :focus-within") || terminal.matches(":hover, :focus-within")) return;
-    nextPerson();
-    if (++managerTicks % 2 === 0) nextManagers();
-    nextMeme();
+    if (cloudChannel === "team") nextMeme(); else nextPerson();
+    nextManagers();
   }, 9000);
 })();

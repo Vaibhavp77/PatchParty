@@ -10,7 +10,7 @@ if ($Serve) {
             $context = $server.GetContext()
             $relative = $context.Request.Url.AbsolutePath -replace '^/PatchParty/', ''
             if ($relative -eq '') { $relative = 'index.html' }
-            $allowed = @('index.html', 'leaderboard.html', 'finish.html', 'styles.css', 'finish.css', 'leaderboard-medals.css', 'party-lounge.css', 'party-lounge.js', 'shared-api.js', 'shared-quiz.js', 'leaderboard.js', 'finish.js', 'celebration.js', 'supabase-config.js', 'questions.json', 'wwwroot/styles.css', 'wwwroot/favicon.svg', 'assets/thank-you/thank-you-dog.jpg')
+            $allowed = @('index.html', 'leaderboard.html', 'finish.html', 'styles.css', 'finish.css', 'leaderboard-medals.css', 'party-lounge.css', 'party-lounge.js', 'page-experience.css', 'page-experience.js', 'shared-api.js', 'shared-quiz.js', 'leaderboard.js', 'finish.js', 'celebration.js', 'supabase-config.js', 'questions.json', 'wwwroot/styles.css', 'wwwroot/favicon.svg', 'assets/thank-you/thank-you-dog.jpg')
             if ($context.Request.Url.AbsolutePath.StartsWith('/PatchParty/') -and $relative -in $allowed) {
                 $file = Join-Path $root ($relative.Replace('/', '\'))
                 $context.Response.ContentType = switch ([IO.Path]::GetExtension($file)) {
@@ -61,20 +61,25 @@ try {
     Wait-Js "document.querySelector('#practice-open')?.disabled === false"
     Browser-Assert (Js "document.querySelector('#site-status').textContent.includes('no shared results are being collected yet')") 'Missing Supabase connection is clearly disclosed'
     Browser-Assert (Js "document.documentElement.scrollWidth <= innerWidth") 'Desktop landing fits a project-hosted subpath'
-    Browser-Assert (Js "document.querySelector('#bank-count').textContent === '480' && document.querySelectorAll('.topic-tags > span').length === 15") 'Expanded bank and all 15 topic areas are visible'
-    Browser-Assert (Js "document.querySelector('.party-meme') !== null && !performance.getEntriesByType('resource').some(resource => resource.name.includes('/memes/'))") 'Original text meme cards use local artwork rather than external meme services'
+    Browser-Assert (Js "document.querySelector('#bank-count').textContent === '480' && document.querySelectorAll('.topic-tags > button').length === 15") 'Expanded bank and all 15 interactive topic chips are visible'
+    $null = Js "document.querySelector('[data-topic-note]').click()"
+    Browser-Assert (Js "document.querySelector('#topic-note').textContent.includes('Software updates') && document.querySelector('[data-topic-note]').getAttribute('aria-pressed') === 'true'") 'Topic chips reveal their own playful descriptions'
+    $null = Js "for(let i=0;i<3;i++) document.querySelector('#hype-boost').click()"
+    Browser-Assert (Js "document.querySelector('#hype-meter').getAttribute('aria-valuenow') === '100' && document.querySelector('#hype-note').textContent.includes('Maximum Friday') && document.querySelector('#joined-count').textContent === '\u2014'") 'The interactive hype meter changes only just-for-fun energy, not player statistics'
+    Wait-Js "document.querySelector('.celebration-burst') === null"
+    Browser-Assert (Js "document.querySelector('.party-cloud') !== null && !performance.getEntriesByType('resource').some(resource => resource.name.includes('/memes/'))") 'The meme cloud uses original local content without external meme services'
     Screenshot 'friday-energy-desktop'
-    Browser-Assert (Js "document.querySelectorAll('.party-name').length === 26 && document.querySelectorAll('.party-name-manager').length === 2 && document.querySelector('.party-cast-note').textContent.includes('not the registered-player list')") 'All 26 named cast members appear, with two managers, without pretending they have registered'
-    $null = Js "[...document.querySelectorAll('.party-name')].find(e => e.textContent === 'Vaibhav').click()"
-    Browser-Assert (Js "document.querySelector('#party-person').textContent === 'Vaibhav' && document.querySelector('#party-crew-joke').textContent.includes('Vaibhav')") 'Selecting a teammate supplies their personalized joke'
-    $null = Js "document.querySelector('#party-next').click()"
-    Browser-Assert (Js "document.querySelector('#party-person').textContent !== 'Vaibhav'") 'Next teammate changes the comedy spotlight'
-    Browser-Assert (Js "document.querySelector('#party-console').open && document.querySelector('#party-manager-dialogue').lang === 'hi-Latn' && document.querySelectorAll('#party-manager-dialogue article').length === 4 && [...document.querySelectorAll('#party-manager-dialogue p')].every(e => e.textContent.length > 10)") 'The manager window shows a complete four-turn Hindi conversation'
-    Browser-Assert (Js "getComputedStyle(document.querySelector('#party-console')).position === 'static' && document.querySelector('.party-console-slot').nextElementSibling === document.querySelector('main')") 'The code window sits above the page content in normal flow, not as a fixed or sticky overlay'
+    Browser-Assert (Js "document.querySelector('.party-cast, .party-name, #party-cast-buttons, #party-person') === null && !document.body.textContent.includes('Meet the comedy cast')") 'No roster, name chips, or individual name-list panels are rendered'
+    $null = Js "window.referenceNames=['Rameshwar','Cheran','Ansari','Shrikant','Dhanashri','Praveen','Prachi','Aradhana','Shruti','Shefali','Raja','Shivam','Keyur','Anuj','Ravuri','Yogesh','John','Deepak','Vaibhav','Surabhi','Rahul','Rohit','Rishabh','Piyush','Nagesh','Sudheendra']; window.seenReferences=new Set(); for(let i=0;i<26;i++){ document.querySelector('#party-next').click(); const line=document.querySelector('#party-crew-joke').textContent; window.seenReferences.add(window.referenceNames.find(name=>line.startsWith(name))); }"
+    Browser-Assert (Js "window.seenReferences.size === 26 && !window.seenReferences.has(undefined) && !document.querySelector('#party-team-slide').hidden && document.querySelectorAll('#party-team-slide p').length === 1") 'All 26 references supply one-at-a-time jokes without exposing a team list'
+    $null = Js "window.oldCloud=document.querySelector('#party-crew-joke').textContent; document.querySelector('#party-cloud-next').click(); window.cloudSlid=document.querySelector('#party-cloud-content').getAnimations().some(a=>a.playState==='running')"
+    Browser-Assert (Js "document.querySelector('#party-crew-joke').textContent !== window.oldCloud && window.cloudSlid") 'Another cloud slides in a fresh teammate joke'
+    Browser-Assert (Js "document.querySelector('#party-console').open && document.querySelector('#party-manager-dialogue').lang === 'hi-Latn' && document.querySelectorAll('#party-manager-dialogue article').length === 2 && parseFloat(getComputedStyle(document.querySelector('#party-console')).width) <= 350 && document.querySelector('#party-console').getBoundingClientRect().height < 340 && getComputedStyle(document.querySelector('#party-console')).animationName === 'manager-dance'") 'The Hindi manager window is genuinely compact and gently dances'
+    Browser-Assert (Js "getComputedStyle(document.querySelector('#party-console')).position === 'static' && document.querySelector('.hero').contains(document.querySelector('#party-console'))") 'The tiny code window belongs to the home hero, not a full-width fixed or sticky overlay'
     $null = Js "window.consoleBeforeScroll=document.querySelector('#party-console').getBoundingClientRect().top; window.scrollBy(0,200)"
-    Browser-Assert (Js "scrollY > 0 && Math.abs(window.consoleBeforeScroll - document.querySelector('#party-console').getBoundingClientRect().top - scrollY) < 1") 'Scrolling moves the manager window away with the page'
-    $null = Js "window.scrollTo(0,0); window.oldManagerLines = [...document.querySelectorAll('#party-manager-dialogue p')].map(e => e.textContent); document.querySelector('#party-manager-next').click()"
-    Browser-Assert (Js "[...document.querySelectorAll('#party-manager-dialogue p')].every((e,i) => e.textContent !== window.oldManagerLines[i]) && document.querySelector('#party-announcement').lang === 'hi-Latn'") 'Next scene changes all four connected replies together and announces them in Hindi'
+    Browser-Assert (Js "scrollY > 0 && Math.abs(window.consoleBeforeScroll - document.querySelector('#party-console').getBoundingClientRect().top - scrollY) < 15") 'The dancing window still scrolls away normally'
+    $null = Js "window.scrollTo(0,0); window.oldManagerLines = [...document.querySelectorAll('#party-manager-dialogue p')].map(e => e.textContent); window.oldManagerPart=document.querySelector('#party-manager-part').textContent; document.querySelector('#party-manager-next').click()"
+    Browser-Assert (Js "[...document.querySelectorAll('#party-manager-dialogue p')].every((e,i) => e.textContent !== window.oldManagerLines[i]) && document.querySelector('#party-manager-part').textContent !== window.oldManagerPart && document.querySelector('#party-announcement').lang === 'hi-Latn'") 'The small window advances connected Hindi replies in readable two-line parts'
     $null = Js "document.querySelector('#party-console summary').click()"
     Browser-Assert (Js "!document.querySelector('#party-console').open") 'The inline comedy window can be collapsed'
     $null = Js "window.memeLanguages = new Set(); for (let i=0;i<8;i++){document.querySelector('#party-meme-next').click(); window.memeLanguages.add(document.querySelector('#party-meme-punch').lang)}"
@@ -82,14 +87,14 @@ try {
     $null = Js "for (let i=0;i<8 && document.querySelector('#party-meme-punch').lang !== 'hi';i++) document.querySelector('#party-meme-next').click()"
     Screenshot 'team-hindi-meme'
     $null = Js "document.querySelector('#party-manager-pause').click(); document.querySelector('#party-chai').click()"
-    Browser-Assert (Js "document.querySelector('#party-pause').getAttribute('aria-pressed') === 'true' && document.querySelector('#party-manager-pause').getAttribute('aria-pressed') === 'true' && getComputedStyle(document.querySelector('.party-status-dot')).animationPlayState === 'paused' && document.querySelector('#party-chai-status').textContent.includes('Virtual chai #1') && !document.querySelector('.celebration-burst')") 'The top-window pause control synchronizes with the lounge and keeps manual interactions available'
+    Browser-Assert (Js "document.querySelector('#party-pause').getAttribute('aria-pressed') === 'true' && document.querySelector('#party-manager-pause').getAttribute('aria-pressed') === 'true' && getComputedStyle(document.querySelector('#party-console')).animationPlayState === 'paused' && document.querySelector('#party-cloud-content').getAnimations().length === 0 && document.querySelector('#party-chai-status').textContent.includes('Virtual chai #1') && !document.querySelector('.celebration-burst')") 'Pause synchronizes the window and clouds, stops the dance and slides, and preserves manual interactions'
     $null = Cdp 'Page.reload'
     Wait-Js "document.querySelector('#practice-open')?.disabled === false"
     Browser-Assert (Js "document.querySelector('#party-pause').getAttribute('aria-pressed') === 'true' && !document.querySelector('#party-console').open") 'Pause and minimize preferences survive a page reload'
     $null = Js "document.querySelector('#party-pause').click()"
     $null = Js "window.autoplayManagerLine=document.querySelector('#party-keyur-joke').textContent; document.activeElement?.blur()"
-    Wait-Js "document.querySelector('#party-keyur-joke').textContent !== window.autoplayManagerLine" 22
-    Browser-Assert (Js "document.querySelector('#party-keyur-joke').textContent !== window.autoplayManagerLine") 'Complete manager scenes rotate automatically with time to read the conversation'
+    Wait-Js "document.querySelector('#party-keyur-joke').textContent !== window.autoplayManagerLine" 12
+    Browser-Assert (Js "document.querySelector('#party-keyur-joke').textContent !== window.autoplayManagerLine") 'Compact manager replies rotate automatically while idle'
     $null = Js "document.querySelector('#practice-open').click()"
     Wait-Js "document.querySelectorAll('.answer-option').length === 4"
     Browser-Assert (Js "document.querySelector('#quiz-mode').textContent.includes('NOT ON THE LEADERBOARD')") 'Practice remains available without a backend'
@@ -102,10 +107,15 @@ try {
     Browser-Assert (Js "document.querySelector('#quiz-dialog > .celebration-burst')?.getAttribute('aria-hidden') === 'true' && getComputedStyle(document.querySelector('.celebration-burst')).pointerEvents === 'none'") 'Practice celebration is visible in the modal without blocking controls'
     Browser-Assert (Js "document.querySelectorAll('.review-item').length === 10") 'Practice supplies ten answer explanations'
     Wait-Js "document.querySelector('.celebration-burst') === null"
+    $null = Js "document.querySelector('#practice-done').click()"
     $null = Cdp 'Emulation.setEmulatedMedia' @{ features = @(@{ name = 'prefers-reduced-motion'; value = 'reduce' }) }
     Browser-Assert (Js "window.PatchPartyCelebrate(); document.querySelector('.celebration-burst') === null") 'Reduced-motion preference suppresses confetti'
+    Wait-Js "document.querySelector('#party-pause').disabled && document.querySelector('#party-manager-pause').disabled"
+    Browser-Assert (Js "getComputedStyle(document.querySelector('#party-console')).animationName === 'none' && getComputedStyle(document.querySelector('.party-cloud-drift')).animationName === 'none'") 'Reduced motion stops both the dancing manager window and drifting cloud'
+    $null = Js "window.stillMeme=document.querySelector('#party-meme-punch').textContent; document.querySelector('#party-meme-next').click()"
+    Browser-Assert (Js "document.querySelector('#party-meme-punch').textContent !== window.stillMeme && document.querySelector('#party-cloud-content').getAnimations().length === 0") 'Reduced-motion users can still change jokes without a sliding animation'
     $null = Cdp 'Emulation.setEmulatedMedia' @{ features = @(@{ name = 'prefers-reduced-motion'; value = 'no-preference' }) }
-    $null = Js "document.querySelector('#practice-done').click()"
+    Wait-Js "!document.querySelector('#party-pause').disabled"
     $null = Cdp 'Emulation.setDeviceMetricsOverride' @{ width = 390; height = 844; deviceScaleFactor = 1; mobile = $true }
     Browser-Assert (Js "document.documentElement.scrollWidth <= innerWidth") 'Playful mobile overview has no horizontal overflow'
     Screenshot 'friday-energy-mobile'
@@ -154,7 +164,11 @@ try {
         }
     }
     Wait-Js "location.pathname.endsWith('finish.html') && document.querySelector('#finish-countdown')?.textContent.includes(':')"
-    Browser-Assert (Js "document.querySelector('#party-crew-joke')?.textContent.length > 10 && document.querySelector('#party-sudheendra-joke')?.textContent.length > 10 && document.querySelector('.party-console-slot').nextElementSibling === document.querySelector('main')") 'The waiting page keeps the interactive lounge and places the Hindi window above its content'
+    Browser-Assert (Js "document.querySelector('[data-party-lounge], #party-console, #party-cloud') === null && !document.body.textContent.includes('MEME DEPARTMENT') && document.querySelectorAll('[data-worry]').length === 4") 'The waiting page has its own interactive design, not the home-only comedy panels'
+    $null = Js "window.chillDeadline=JSON.parse(localStorage.getItem('test-shared-state')).endsAt; document.querySelectorAll('[data-worry]').forEach(button=>button.click())"
+    Browser-Assert (Js "[...document.querySelectorAll('[data-worry]')].every(button=>button.disabled) && document.querySelector('#chill-status').textContent.includes('off duty') && JSON.parse(localStorage.getItem('test-shared-state')).endsAt === window.chillDeadline") 'Popping worries releases them locally without changing the saved round deadline'
+    $null = Js "document.querySelector('#chill-reset').click()"
+    Browser-Assert (Js "[...document.querySelectorAll('[data-worry]')].every(button=>!button.disabled && button.getAttribute('aria-pressed')==='false')") 'The decompression lab can be reset and played again'
     Browser-Assert (Js "!document.querySelector('#finish-waiting').hidden && document.querySelector('#finish-thanks').hidden && document.querySelector('#thank-you-image').getAttribute('src') === null && document.querySelectorAll('#board-rows, #answer-options').length === 0") 'Playful waiting screen keeps scores, review, and the thank-you image hidden'
     Browser-Assert (Js "document.querySelector('.celebration-burst') === null") 'No celebration happens before the shared deadline'
     $null = Js "window.firstThought = document.querySelector('#finish-banter').textContent; document.querySelector('#finish-next-thought').click()"
@@ -182,15 +196,16 @@ try {
     Wait-Js "!document.querySelector('#finish-thanks').hidden && document.querySelector('#thank-you-image').complete && document.querySelector('#thank-you-image').naturalWidth === 736"
     Browser-Assert (Js "document.querySelector('#finish-waiting').hidden && document.querySelector('#finish-title').textContent.includes('valuable time') && document.querySelectorAll('#board-rows').length === 0") 'Server deadline displays a thank-you and the exact supplied picture, not automatic scores'
     Screenshot 'team-thank-you'
-    Browser-Assert (Js "document.querySelector('#finish-leaderboard').hidden && !window.fixtureCalls.includes('quiz_leaderboard')") 'Participant thank-you has no leaderboard link and never requests private results'
+    Browser-Assert (Js "document.querySelector('#finish-leaderboard').hidden && !window.fixtureCalls.includes('quiz_leaderboard') && !document.querySelector('[data-party-lounge], #party-cloud')") 'The distinct thank-you design neither repeats the home lounge nor requests private results'
+    $null = Js "document.querySelector('#break-stamp').click()"
+    Browser-Assert (Js "document.querySelector('#break-pass').classList.contains('is-stamped') && !document.querySelector('#break-stamp-mark').hidden && document.querySelector('#break-stamp').disabled && document.querySelector('#break-pass-note').textContent.includes('No scores revealed')") 'The published thank-you page lets participants stamp their unofficial break pass'
     $null = Js "document.querySelector('#finish-encore').click()"
     Browser-Assert (Js "document.querySelector('.celebration-burst') !== null && document.querySelector('#finish-encore-note').textContent.includes('Confetti deployed')") 'Thank-you encore button deploys a non-blocking celebration'
     Wait-Js "document.querySelector('.celebration-burst') === null"
     $null = Cdp 'Emulation.setEmulatedMedia' @{ features = @(@{ name = 'prefers-reduced-motion'; value = 'reduce' }) }
     $null = Js "document.querySelector('#finish-encore').click()"
     Browser-Assert (Js "document.querySelector('.celebration-burst') === null && getComputedStyle(document.querySelector('.sticker-legend')).animationName === 'none' && document.querySelector('#finish-encore-note').textContent.includes('stays chill')") 'Reduced motion keeps stickers and encore still without removing the fun'
-    Wait-Js "document.querySelector('#party-pause').disabled && document.querySelector('#party-manager-pause').disabled"
-    Browser-Assert (Js "document.querySelector('#party-pause').disabled && document.querySelector('#party-manager-pause').disabled && getComputedStyle(document.querySelector('.party-status-dot')).animationName === 'none'") 'Reduced motion disables both comedy autoplay controls and animated indicators'
+    Browser-Assert (Js "getComputedStyle(document.querySelector('#break-stamp-mark')).animationName === 'none' && document.querySelector('[data-party-lounge], #party-console') === null") 'Reduced motion keeps the new break pass still without adding the home-only widgets'
     $null = Cdp 'Emulation.setDeviceMetricsOverride' @{ width = 320; height = 750; deviceScaleFactor = 1; mobile = $true }
     Browser-Assert (Js "document.documentElement.scrollWidth <= innerWidth && document.querySelector('#finish-encore').getBoundingClientRect().width <= innerWidth") 'Thank-you stickers, badges, and encore fit a narrow mobile screen'
     Browser-Assert (Js "document.querySelector('.thanks-speech').getBoundingClientRect().top >= document.querySelector('.thank-you-picture figcaption').getBoundingClientRect().bottom") 'Mobile speech sticker stays clear of the picture caption'
@@ -199,6 +214,7 @@ try {
     $null = Cdp 'Page.navigate' @{ url = ($base + 'leaderboard.html?round=11111111-1111-4111-8111-111111111111') }
     Wait-Js "document.readyState === 'complete' && document.querySelector('#board-status')?.textContent.includes('view or download')"
     Browser-Assert (Js "!document.querySelector('#board-access').hidden && document.querySelector('#board-published').hidden && !window.fixtureCalls.includes('quiz_leaderboard')") 'Direct leaderboard links require organizer sign-in without fetching results'
+    Screenshot 'organizer-backstage-desktop'
     $null = Js "sessionStorage.setItem('patchparty-organizer', '99999999-9999-4999-8999-999999999999')"
     $null = Cdp 'Page.reload'
     Wait-Js "document.querySelector('#board-login-error')?.textContent.includes('session expired')"
@@ -211,7 +227,14 @@ try {
     Browser-Assert (Js "document.querySelectorAll('#board-rows tr').length === 3") 'Shared deadline reveals every returned participant'
     Browser-Assert (Js "!document.body.textContent.includes('REDMOND') && document.querySelectorAll('.board-table thead th').length === 6") 'Organizer leaderboard does not display workplace ID columns or historical identifiers'
     Browser-Assert (Js "document.querySelector('.celebration-burst') !== null") 'Published team results trigger a brief celebration'
-    Browser-Assert (Js "document.querySelector('.party-meme') !== null && document.querySelectorAll('#board-published [class*=meme]').length === 0 && document.querySelector('.party-console-slot').nextElementSibling === document.querySelector('main')") 'Leaderboard comedy has its window at the top and stays separate from authoritative scores, medals and exports'
+    Browser-Assert (Js "document.querySelector('[data-party-lounge], #party-console, #party-cloud') === null && document.querySelector('#board-search') !== null") 'The leaderboard has its own results explorer, with no home-page comedy panels'
+    $null = Js "window.searchName=document.querySelectorAll('#board-rows th')[1].textContent; document.querySelector('#board-search').value=window.searchName.toUpperCase(); document.querySelector('#board-search').dispatchEvent(new Event('input'))"
+    Browser-Assert (Js "document.querySelectorAll('#board-rows tr:not([hidden])').length === 1 && document.querySelector('#board-rows tr:not([hidden]) th').textContent === window.searchName && document.querySelectorAll('.winner-card').length === 3") 'Organizer search is case-insensitive and filters rows without changing the podium'
+    $null = Js "document.querySelector('#board-search').value='no such participant'; document.querySelector('#board-search').dispatchEvent(new Event('input'))"
+    Browser-Assert (Js "document.querySelectorAll('#board-rows tr:not([hidden])').length === 0 && !document.querySelector('#board-search-empty').hidden") 'An unmatched search has a clear empty state, not fictional results'
+    $null = Js "document.querySelector('#board-search').value=''; document.querySelector('#board-search').dispatchEvent(new Event('input')); document.querySelector('#board-density').click()"
+    Browser-Assert (Js "document.querySelectorAll('#board-rows tr:not([hidden])').length === 3 && document.querySelector('#board-table-wrap').classList.contains('is-compact') && document.querySelector('#board-density').getAttribute('aria-pressed') === 'true'") 'Clearing search restores every rank and the row-density control changes the view'
+    $null = Js "document.querySelector('#board-density').click()"
     Browser-Assert (Js "document.querySelector('#board-rows').textContent.includes('<img src=x') && document.querySelectorAll('#board-rows img').length === 0") 'Published display names cannot create HTML'
     Browser-Assert (Js "document.querySelectorAll('.winner-card').length === 3 && document.querySelector('.winner-card.medal-gold').textContent.includes('39s') && document.querySelector('.winner-card.medal-silver').textContent.includes('51s') && document.querySelector('.winner-card.medal-bronze').textContent.includes('20s')") 'Organizer podium shows gold, silver and bronze in server score-first and time-second order'
     Browser-Assert (Js "document.querySelector('#winner-podium').textContent.includes('<img src=x') && document.querySelectorAll('#winner-podium img').length === 0 && document.querySelectorAll('#board-rows .time-cell').length === 3") 'Podium escapes names and leaderboard includes each server-measured time'
@@ -228,10 +251,12 @@ try {
     Screenshot 'winner-medals-desktop'
     Wait-Js "!document.querySelector('#my-review').hidden"
     Browser-Assert (Js "document.querySelectorAll('#my-review .review-item').length === 10") 'Participant gets their own post-deadline answer review'
-    $null = Js "window.csvBlob = null; window.URL.createObjectURL = b => { window.csvBlob = b; return 'blob:fixture'; }; HTMLAnchorElement.prototype.click = function(){}; document.querySelector('#download-board').click()"
+    $null = Js "document.querySelector('#board-search').value='___no_matching_name___'; document.querySelector('#board-search').dispatchEvent(new Event('input')); window.csvBlob = null; window.URL.createObjectURL = b => { window.csvBlob = b; return 'blob:fixture'; }; HTMLAnchorElement.prototype.click = function(){}; document.querySelector('#download-board').click()"
     Browser-Assert (Js "(await window.csvBlob.text()).includes(`"'\u003dSpreadsheet Pal`")") 'Leaderboard CSV neutralizes spreadsheet formulas'
     Browser-Assert (Js "!(await window.csvBlob.text()).includes('REDMOND') && !(await window.csvBlob.text()).includes('sc-legacy-hidden')") 'Organizer CSV excludes historical workplace IDs as well as the removed column'
     Browser-Assert (Js "(await window.csvBlob.text()).includes('Medal') && (await window.csvBlob.text()).includes('Time taken') && (await window.csvBlob.text()).includes('Gold') && (await window.csvBlob.text()).includes('39s')") 'Leaderboard CSV preserves medal awards and time taken'
+    Browser-Assert (Js "document.querySelectorAll('#board-rows tr:not([hidden])').length === 0 && (await window.csvBlob.text()).includes('Bronze Pal') && (await window.csvBlob.text()).includes('Spreadsheet Pal') && (await window.csvBlob.text()).includes('39s')") 'Even a search hiding every row still exports the complete authorized round'
+    $null = Js "document.querySelector('#board-search').value=''; document.querySelector('#board-search').dispatchEvent(new Event('input'))"
     $null = Cdp 'Emulation.setDeviceMetricsOverride' @{ width = 320; height = 844; deviceScaleFactor = 1; mobile = $true }
     Browser-Assert (Js "document.documentElement.scrollWidth <= innerWidth") 'Mobile leaderboard has no page overflow'
     Screenshot 'shared-leaderboard-mobile'
@@ -251,7 +276,7 @@ try {
     Wait-Js "document.querySelectorAll('.winner-card').length === 3"
     $null = Js "var s = JSON.parse(localStorage.getItem('test-shared-state')); s.adminValid = false; localStorage.setItem('test-shared-state', JSON.stringify(s))"
     Wait-Js "!document.querySelector('#board-access').hidden && document.querySelectorAll('#board-rows tr').length === 0"
-    Browser-Assert (Js "document.querySelector('#board-published').hidden && document.querySelector('#my-review').hidden && document.querySelector('#winner-podium').children.length === 0") 'Revoked organizer access removes displayed results, winners and private review'
+    Browser-Assert (Js "document.querySelector('#board-published').hidden && document.querySelector('#my-review').hidden && document.querySelector('#winner-podium').children.length === 0 && document.querySelector('#board-search').value === '' && document.querySelector('#board-filter-count').textContent === ''") 'Revoked organizer access clears results, winners, search state, and private review'
     $null = Js "document.querySelector('#board-password').value = 'browser-only-fixture'; document.querySelector('#board-login-form').requestSubmit(document.querySelector('#board-login-form button'))"
     Wait-Js "!document.querySelector('#board-published').hidden"
     $null = Js "document.querySelector('#board-logout').click()"
@@ -311,14 +336,14 @@ try {
     $null = Js "var s = JSON.parse(localStorage.getItem('test-shared-state')); s.questionIndex = 9; s.questionStartedAt = new Date(Date.now()-14000).toISOString(); localStorage.setItem('test-shared-state', JSON.stringify(s))"
     Wait-Js "location.pathname.endsWith('finish.html') && document.readyState === 'complete' && document.querySelector('#finish-countdown')?.textContent.includes(':')"
     Browser-Assert (Js "!document.querySelector('#finish-waiting').hidden && document.querySelector('#finish-thanks').hidden") 'Final-question timeout ends the quiz but keeps results behind the publication gate'
-    $null = Js "var s = JSON.parse(localStorage.getItem('test-shared-state')); s.endsAt = new Date(Date.now()-1000).toISOString(); localStorage.setItem('test-shared-state',JSON.stringify(s)); localStorage.removeItem('patchparty-comedy-inline-console')"
+    $null = Js "var s = JSON.parse(localStorage.getItem('test-shared-state')); s.endsAt = new Date(Date.now()-1000).toISOString(); localStorage.setItem('test-shared-state',JSON.stringify(s)); localStorage.removeItem('patchparty-comedy-mini-console')"
     $null = Cdp 'Page.navigate' @{ url = $base }
     Wait-Js "document.querySelector('#edition')?.textContent.includes('COMPLETE')"
-    Browser-Assert (Js "document.querySelector('#party-console').open && getComputedStyle(document.querySelector('#party-console')).position === 'static' && document.querySelector('.party-console-slot').nextElementSibling === document.querySelector('main') && document.documentElement.scrollWidth <= innerWidth && document.querySelector('[data-party-lounge]').scrollWidth <= document.querySelector('[data-party-lounge]').clientWidth") 'Mobile shows the Hindi conversation above the content without a floating overlay or page overflow'
+    Browser-Assert (Js "document.querySelector('#party-console').open && getComputedStyle(document.querySelector('#party-console')).position === 'static' && document.querySelector('.hero').contains(document.querySelector('#party-console')) && document.documentElement.scrollWidth <= innerWidth && document.querySelector('[data-party-lounge]').scrollWidth <= document.querySelector('[data-party-lounge]').clientWidth && !document.querySelector('.party-name')") 'Mobile keeps the compact window in the home hero and the cloud fits without a name list'
     $null = Js "document.querySelector('#party-console summary').click()"
     Browser-Assert (Js "!document.querySelector('#party-console').open && document.querySelector('#party-console').getBoundingClientRect().height < 90") 'Collapsing the mobile window releases its page space'
     $null = Js "document.querySelector('#party-console summary').click()"
-    Browser-Assert (Js "document.querySelector('#party-console').open && document.querySelector('#party-console').getBoundingClientRect().left >= 0 && document.querySelector('#party-console').getBoundingClientRect().right <= innerWidth && getComputedStyle(document.querySelector('#party-manager-dialogue')).gridTemplateColumns.split(' ').length === 1") 'The four conversation turns stack readably within the mobile viewport'
+    Browser-Assert (Js "document.querySelector('#party-console').open && document.querySelector('#party-console').getBoundingClientRect().left >= 0 && document.querySelector('#party-console').getBoundingClientRect().right <= innerWidth && document.querySelector('#party-console').getBoundingClientRect().height < 340") 'The dancing Hindi window stays small and fully inside a 320px mobile viewport'
     Screenshot 'team-comedy-mobile'
     $null = Js "document.querySelector('#organizer-open').click(); document.querySelector('#organizer-password').value='browser-only-fixture'; document.querySelector('#organizer-form').requestSubmit(document.querySelector('#organizer-form button[type=submit]'))"
     Wait-Js "!document.querySelector('#organizer-controls').hidden && !document.querySelector('#new-round').disabled"

@@ -10,11 +10,11 @@
   <link rel="icon" href="./wwwroot/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css?v=organizer-results-1">
   <link rel="stylesheet" href="./finish.css?v=chaos-1">
-  <link rel="stylesheet" href="./party-lounge.css?v=hindi-charcha-1">
+  <link rel="stylesheet" href="./page-experience.css?v=cloud-party-1">
   <script src="./supabase-config.js" defer></script>
   <script src="./shared-api.js" defer></script>
   <script src="./celebration.js" defer></script>
-  <script src="./party-lounge.js?v=hindi-charcha-1" defer></script>
+  <script src="./page-experience.js?v=cloud-party-1" defer></script>
   <script src="./finish.js?v=question-timer-1" defer></script>
 </head>
 <body class="finish-page">
@@ -27,6 +27,7 @@
       <span class="finish-kicker"><span aria-hidden="true">&#10022;</span> WELCOME TO THE POST-QUIZ CHILL ZONE</span>
       <h1 id="finish-waiting-title">Brain.exe has<br><span>left the chat.</span></h1>
       <p class="finish-intro">No more clicking. No more overthinking.<br>Just you, the crew, and this very dramatic clock.</p>
+      <div class="finish-deck">
       <div class="countdown-stage">
         <span class="chaos-sticker sticker-yellow sticker-no-panic" aria-hidden="true">KEEP CALM-ish.</span>
         <div class="clock-card" id="finish-clock-card">
@@ -52,6 +53,20 @@
         <span class="doodle-spark spark-left" aria-hidden="true">&#10038;</span>
         <span class="doodle-spark spark-right" aria-hidden="true">&#10022;</span>
       </div>
+      <aside class="chill-lab" aria-labelledby="chill-title">
+        <span class="experience-label">01 / THE DECOMPRESSION LAB</span><span class="chill-doodle" aria-hidden="true">&#10035;</span>
+        <h2 id="chill-title">Pop the<br><span>overthinking.</span></h2>
+        <p>Your quiz is done. These worries can clock out.</p>
+        <div class="chill-bubbles">
+          <button type="button" data-worry="Did I click B?" aria-pressed="false">Did I click B?</button>
+          <button type="button" data-worry="What if..." aria-pressed="false">What if...</button>
+          <button type="button" data-worry="One more refresh?" aria-pressed="false">One more refresh?</button>
+          <button type="button" data-worry="Replay question 4" aria-pressed="false">Replay question 4</button>
+        </div>
+        <p id="chill-status" role="status">Pop a worry. This does not change your answers or the timer.</p>
+        <button id="chill-reset" class="text-button" type="button">More bubble wrap &#8635;</button>
+      </aside>
+      </div>
       <div class="banter-card">
         <span class="banter-label">LIVE FROM YOUR LAST BRAIN CELL</span>
         <p id="finish-banter" aria-live="polite">My brain has submitted a leave request. Approval pending.</p>
@@ -69,6 +84,7 @@
       <span class="finish-kicker"><span aria-hidden="true">&#10022;</span> MISSION COMPLETE. CHAOS SUCCESSFULLY DEPLOYED.</span>
       <h1 id="finish-title" tabindex="-1">Thank you for your<br><span>valuable time!</span></h1>
       <p class="finish-intro">You came. You clicked. You survived the countdown.<br>Absolutely iconic behaviour.</p>
+      <div class="thanks-deck">
       <div class="thanks-stage">
         <span class="chaos-sticker sticker-yellow sticker-legend" aria-hidden="true">CERTIFIED<br>QUIZ LEGEND</span>
         <figure class="thank-you-picture">
@@ -78,6 +94,18 @@
         <span class="chaos-sticker sticker-mint sticker-vibes" aria-hidden="true">100%<br>GOOD VIBES<small>not your quiz score!</small></span>
         <span class="thanks-speech" lang="hi-Latn">Bas bhidu.<br>Ab chai ho jaye?</span>
         <span class="doodle-spark thanks-spark" aria-hidden="true">&#10038;</span>
+      </div>
+      <aside id="break-pass" class="break-pass" aria-labelledby="break-pass-title">
+        <div class="break-pass-top"><span>PATCH PARTY AIRWAYS</span><span aria-hidden="true">&#8599;</span></div>
+        <span class="experience-label">ONE-WAY TICKET TO OFF DUTY</span>
+        <h2 id="break-pass-title">Your brain<br>earned a break.</h2>
+        <div class="break-pass-route"><span>OVERTHINKING<small>departed</small></span><b aria-hidden="true">&#10230;</b><span>CHAI TIME<small>now boarding</small></span></div>
+        <p>Valid for one very unofficial victory lap. No quiz score required.</p>
+        <span id="break-stamp-mark" class="break-stamp-mark" hidden>BREAK<br>APPROVED</span>
+        <button id="break-stamp" class="button button-purple" type="button">Stamp my break pass &#10003;</button>
+        <p id="break-pass-note" role="status">No meetings. No approvals. Just one well-earned breather.</p>
+        <div class="pass-barcode" aria-hidden="true"></div>
+      </aside>
       </div>
       <p class="finish-punchline" lang="hi-Latn">Quiz khatam. Tension khatam.<br>Chai aur samose ka deployment kab hai?</p>
       <div class="finish-awards" aria-label="Just-for-fun celebration badges">
@@ -91,7 +119,6 @@
       <div class="finish-actions"><a id="finish-leaderboard" class="button button-purple" href="./leaderboard.html" hidden>See the team's results →</a><a class="button button-outline" href="./">Back to the party</a></div>
     </section>
   </main>
-  <section class="party-lounge party-finish-lounge" data-party-lounge aria-label="Team comedy lounge"></section>
   <footer class="finish-footer">PATCH PARTY <span aria-hidden="true">&#10022;</span> SERIOUSLY UNSERIOUS. ALWAYS A TEAM.</footer>
 </body>
 </html>

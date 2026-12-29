@@ -6,16 +6,17 @@
   <title>The Friday leaderboard — Patch Party</title>
   <link rel="icon" href="./wwwroot/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="./styles.css?v=name-only-1">
   <link rel="stylesheet" href="./leaderboard-medals.css?v=medals-1">
-  <link rel="stylesheet" href="./party-lounge.css?v=hindi-charcha-1">
-  <script src="./party-lounge.js?v=hindi-charcha-1" defer></script>
-  <script src="./supabase-config.js" defer></script><script src="./shared-api.js" defer></script><script src="./celebration.js" defer></script><script src="./leaderboard.js?v=question-timer-1" defer></script>
+  <link rel="stylesheet" href="./page-experience.css?v=cloud-party-1">
+  <script src="./supabase-config.js" defer></script><script src="./shared-api.js" defer></script><script src="./celebration.js" defer></script><script src="./leaderboard.js?v=cloud-party-1" defer></script>
 </head>
-<body>
+<body class="board-page">
   <div class="page-noise" aria-hidden="true"></div>
   <header class="site-header wrap"><a class="brand" href="./"><span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>patch<span class="brand-light">party</span><span class="brand-dot">.</span></span></a><nav aria-label="Main navigation"><a class="nav-link" href="./">Back to overview ↗</a></nav><span class="header-pill"><span class="live-dot"></span> Team results</span></header>
   <main class="wrap leaderboard-main">
-    <section class="board-heading"><span class="eyebrow">ONE TEAM. ONE CLOCK. ONE BIG FINISH.</span><h1>The Friday <span>brag board.</span></h1><p>Team results are for the organizer only.</p><button id="board-logout" class="button button-outline" hidden>Sign out of organizer access</button></section>
-    <section id="board-access" class="board-access"><h2>Organizer sign-in required</h2><p>Use the same password as Organizer controls to view team results.</p><form id="board-login-form"><label for="board-password">Organizer password</label><input id="board-password" type="password" autocomplete="current-password" required><button class="button button-purple full-width" type="submit">Unlock team results →</button></form><p id="board-login-error" class="form-error" role="alert"></p></section>
+    <div class="board-intro">
+    <section class="board-heading"><span class="eyebrow">THE CLICKS. THE SUSPENSE. THE LEGENDS.</span><h1>A little quiz.<br><span>A grand finish.</span></h1><p>The Friday brag board. Team results are for the organizer only.</p><div class="board-ranking-rule"><span><b>01</b> Score comes first.</span><span><b>02</b> Speed breaks the tie.</span><span><b>03</b> Give the crew their flowers.</span></div><button id="board-logout" class="button button-outline" hidden>Sign out of organizer access</button></section>
+    <section id="board-access" class="board-access"><span class="board-pass-icon" aria-hidden="true">&#10023;</span><span class="experience-label">YOUR BACKSTAGE PASS</span><h2>Organizer's corner.</h2><p>Sign in with the Organizer controls password. The team gets the fun; you get the results.</p><form id="board-login-form"><label for="board-password">Organizer password</label><input id="board-password" type="password" autocomplete="current-password" required><button class="button button-purple full-width" type="submit">Unlock team results →</button></form><p id="board-login-error" class="form-error" role="alert"></p></section>
+    </div>
     <section id="board-waiting" class="board-waiting" aria-live="polite" hidden><span class="board-hourglass" aria-hidden="true">◷</span><h2 id="waiting-title">Loading results…</h2><strong id="board-countdown">—</strong><p id="waiting-message">Scores stay hidden until the round closes.</p><a class="button button-purple" href="./">Back to the quiz →</a></section>
     <section id="board-published" hidden>
       <div class="board-banner"><div><span class="eyebrow">ROUND COMPLETE. TEAM ENERGY: 100%.</span><h2>Big scores. Quick clicks. Proper legends.</h2><p id="board-summary"></p></div><span class="board-confetti" aria-hidden="true">✦</span></div>
@@ -25,10 +26,11 @@
         <button id="medal-motion" class="button button-outline button-small" type="button" aria-pressed="false">Pause medal glow</button>
       </section>
       <div class="board-toolbar"><p>Score first, then fastest time from the shared start.<br>Exact score-and-time ties share a rank and medal. Timeouts use the full round duration; unanswered questions score zero.</p><button class="button button-outline" id="download-board">↓ Download leaderboard</button></div>
-      <div class="board-table-wrap"><table class="board-table"><caption class="sr-only">Organizer-only results ranked by score, then fastest submission</caption><thead><tr><th scope="col">Rank</th><th scope="col">Teammate</th><th scope="col">Score</th><th scope="col">Time taken</th><th scope="col">Answered</th><th scope="col">Status</th></tr></thead><tbody id="board-rows"></tbody></table></div>
+      <div class="board-explorer"><label for="board-search">Find a teammate<input id="board-search" type="search" placeholder="Search display names..." autocomplete="off"></label><p><span id="board-filter-count" role="status"></span><small>Search changes the view, not the ranks or full CSV export.</small></p><button id="board-density" class="button button-outline button-small" type="button" aria-pressed="false">Compact rows</button></div>
+      <div id="board-table-wrap" class="board-table-wrap"><table class="board-table"><caption class="sr-only">Organizer-only results ranked by score, then fastest submission</caption><thead><tr><th scope="col">Rank</th><th scope="col">Teammate</th><th scope="col">Score</th><th scope="col">Time taken</th><th scope="col">Answered</th><th scope="col">Status</th></tr></thead><tbody id="board-rows"></tbody></table></div>
+      <p id="board-search-empty" class="board-search-empty" hidden>No matching teammate. Try another display name.</p>
       <section id="my-review" class="my-review" hidden><h2>A few things to take into Monday</h2><p>Only this browser's saved participant can load their answer review.</p><div id="my-review-items"></div></section>
     </section>
-    <section class="party-lounge" data-party-lounge aria-label="Team comedy lounge"></section>
     <p class="static-notice" id="board-status" role="status">Organizer authentication is required. Participant tokens and individual answer records are not listed.</p>
   </main>
   <footer class="wrap site-footer"><span>For the humans behind the deployments.</span><span>Same team. More Friday. ✦</span></footer>

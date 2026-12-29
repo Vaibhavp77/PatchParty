@@ -1,167 +1,93 @@
-.party-lounge {
-  margin: 28px 0;
-  padding: clamp(20px, 3vw, 32px);
-  border: 1px solid #e3d8f1;
-  border-radius: 25px;
-  background: linear-gradient(125deg, #f3edff 0%, #fffaf3 74%, #f9edf4 100%);
-  box-shadow: 0 12px 35px #7356ed08;
-}
-.party-lounge-heading { display: flex; justify-content: space-between; align-items: center; gap: 20px; margin-bottom: 23px; }
-.party-lounge-heading .eyebrow { color: #9474b1; font-size: 8px; line-height: 1.7; }
-.party-lounge-heading h2 { font-size: clamp(23px, 3vw, 32px); line-height: 1.18; letter-spacing: -1.1px; margin: 8px 0; }
-.party-lounge-heading p { color: #8a7b98; font-size: 11px; line-height: 1.7; margin: 0; }
-.party-control { border: 1px solid #ded2ed; background: #fffc; color: #78539e; border-radius: 20px; padding: 10px 13px; font-size: 10px; font-weight: 650; line-height: 1.4; transition: background .2s, transform .2s; }
-.party-control:hover:not(:disabled) { background: #eee5fa; transform: translateY(-2px); }
-.party-lounge-heading > .party-control { flex-shrink: 0; }
-.party-lounge-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 18px; }
-.party-spotlight { min-width: 0; border: 1px solid #e6dcf0; border-radius: 18px; padding: 24px; background: #fffdfd; box-shadow: 0 7px 0 #e7dcf34d; }
-.party-card-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.party-channel { display: flex; align-items: center; gap: 7px; color: #8b779e; font-size: 8px; letter-spacing: .8px; font-weight: 700; }
-.party-status-dot { display: inline-block; flex-shrink: 0; width: 6px; height: 6px; border-radius: 50%; background: #8cc8a6; box-shadow: 0 0 0 4px #8cc8a61c; animation: party-signal 3s ease-in-out infinite; }
-.party-count { font: 10px Consolas, monospace; color: #a694b4; white-space: nowrap; }
-.party-person-row { display: flex; gap: 13px; align-items: center; margin: 27px 0 17px; }
-.party-avatar { display: grid; place-items: center; flex-shrink: 0; width: 49px; height: 49px; border: 1px solid #d6c3ef; border-radius: 16px; background: linear-gradient(140deg, #eee4ff, #f8ecf1); font-size: 17px; font-weight: 800; color: #8c58bc; transform: rotate(-6deg); }
-.party-micro { display: block; color: #a28bb1; font-size: 7px; font-weight: 700; line-height: 1.7; letter-spacing: .9px; }
-.party-person-row h3 { font-size: 24px; letter-spacing: -.8px; margin: 4px 0 0; }
-.party-spark { margin-left: auto; font-size: 38px; color: #c9a0e3; animation: party-spark 5s ease-in-out infinite; }
-.party-crew-joke { min-height: 78px; margin: 0 0 20px; font-size: clamp(16px, 1.8vw, 20px); font-weight: 650; line-height: 1.6; color: #554363; letter-spacing: -.3px; overflow-wrap: anywhere; }
-.party-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
-.party-actions .button { font-size: 11px; padding: 12px 16px; }
-.party-logline { min-height: 29px; margin: 15px 0 0; color: #a08aaf; font: 9px/1.7 Consolas, monospace; }
-.party-meme { position: relative; display: flex; flex-direction: column; min-width: 0; border: 1px solid #e6d9c4; border-radius: 18px; padding: 20px 23px; background: #fff4d8; background-image: radial-gradient(#c6a65b26 .6px, transparent .6px); background-size: 9px 9px; box-shadow: 0 7px 0 #e9ddc04d; transform: rotate(1deg); }
-.party-meme-tag { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: #a48a56; font-size: 7px; font-weight: 750; letter-spacing: 1px; line-height: 1.6; }
-.party-meme-tag > span:last-child { padding: 4px 7px; background: #fff9; border-radius: 5px; letter-spacing: .5px; white-space: nowrap; }
-#party-meme-setup { font-size: 12px; font-weight: 650; line-height: 1.7; margin: 18px 0 0; color: #8c7555; }
-.party-meme-scene { position: relative; height: 86px; display: grid; place-items: center; margin: 8px 0; }
-.party-face { position: relative; display: flex; justify-content: center; gap: 14px; align-items: center; width: 65px; height: 65px; border: 2px solid #8e6e9e; border-radius: 45% 45% 40% 40%; background: #e4d3f8; box-shadow: 4px 4px 0 #cbb5df55; transform: rotate(-8deg); }
-.party-face > i { width: 5px; height: 9px; border-radius: 50%; background: #715780; margin-top: -6px; }
-.party-face > b { position: absolute; width: 16px; height: 7px; border-bottom: 2px solid #715780; border-radius: 0 0 12px 12px; bottom: 17px; }
-.party-scene-bubble { position: absolute; left: calc(50% + 28px); top: 0; padding: 0 11px 6px; border: 1px solid #d3bce4; border-radius: 11px 11px 11px 0; background: #fff; font-size: 20px; color: #b49ac7; font-weight: 700; }
-.party-scene-star { position: absolute; left: calc(50% - 65px); top: 15px; font-size: 27px; color: #c99651; }
-.party-meme[data-mood="panic"] .party-face { transform: rotate(8deg); background: #f3d4dd; }
-.party-meme[data-mood="panic"] .party-face > b { height: 11px; width: 10px; bottom: 12px; border: 2px solid #715780; border-radius: 50%; }
-.party-meme[data-mood="chai"] .party-face { background: #d3e8d8; }
-.party-meme[data-mood="chai"] .party-face > i { height: 4px; width: 9px; border-radius: 0 0 8px 8px; }
-#party-meme-punch { font-size: clamp(17px, 2vw, 23px); font-weight: 800; letter-spacing: -.6px; line-height: 1.4; color: #785987; margin: 0 0 18px; min-height: 65px; }
-.party-meme-footer { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.party-meme-footer > span { font-size: 9px; line-height: 1.7; color: #a18b68; max-width: 170px; }
-.party-meme-footer .party-control { flex-shrink: 0; padding: 8px 10px; font-size: 9px; border-color: #e5d5b6; }
-.party-cast { margin-top: 24px; border-top: 1px solid #dfd4e9; padding-top: 18px; }
-.party-cast summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 700; list-style: none; }
-.party-cast summary::after { content: "+"; color: #aa85c4; margin-left: auto; font-size: 19px; }
-.party-cast[open] summary::after { content: "-"; }
-.party-cast summary b { display: inline-block; font-size: 8px; font-weight: 500; border: 1px solid #decee9; border-radius: 20px; padding: 4px 7px; color: #a187b3; margin-left: 6px; }
-.party-cast summary small { color: #a18bae; font-size: 9px; font-weight: 400; }
-.party-cast-buttons { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 17px; }
-.party-name { border: 1px solid #e3d7ee; border-radius: 20px; background: #fff9; padding: 8px 12px; color: #8b749e; font-size: 10px; transition: background .18s, transform .18s, border-color .18s; }
-.party-name:hover { transform: translateY(-2px); border-color: #b99ad6; background: #fff; }
-.party-name[aria-pressed="true"] { border-color: #9c76c3; background: #8b60bb; color: #fff; box-shadow: 0 3px 8px #7356ed22; }
-.party-name-manager:not([aria-pressed="true"]) { background: #fff0d6; border-color: #e6d1ac; color: #9d7e46; }
-.party-cast-note { font-size: 9px; color: #a18ead; line-height: 1.7; margin: 13px 0 0; }
-.party-console-slot { margin: 8px auto 22px; }
-.finish-page .party-console-slot { max-width: 1100px; padding-left: 28px; padding-right: 28px; }
-.party-console { width: 100%; color: #e7dcf7; border: 1px solid #79718d; border-radius: 15px; background: #292b3b; box-shadow: 0 12px 30px #30254214; }
-.party-console > summary { display: flex; align-items: center; gap: 11px; cursor: pointer; list-style: none; padding: 14px 20px; border-radius: 14px; background: #323446; user-select: none; }
-.party-console > summary::-webkit-details-marker, .party-cast > summary::-webkit-details-marker { display: none; }
-.party-console[open] > summary { border-radius: 14px 14px 0 0; border-bottom: 1px solid #ffffff0f; }
+.party-lounge { display: grid; grid-template-columns: .85fr 1.15fr; align-items: center; gap: 48px; margin: 56px 0 42px; padding: 45px 40px; border: 1px solid #e4d8f3; border-radius: 32px; background: radial-gradient(ellipse at 90% 15%, #e8defc, transparent 55%), linear-gradient(120deg, #f8f2ff, #fff8eb); }
+.party-lounge-copy .eyebrow { font-size: 8px; color: #9474b1; }
+.party-lounge-copy h2 { font-size: clamp(29px, 3.3vw, 42px); letter-spacing: -1.6px; line-height: 1.15; margin: 15px 0; }
+.party-lounge-copy h2 > span { color: #8d5abd; }
+#party-lobby-status { max-width: 290px; font-size: 12px; color: #8a7896; line-height: 1.8; }
+.party-channels { display: flex; flex-wrap: wrap; gap: 7px; margin: 22px 0 18px; }
+.party-channels button, .party-control { border: 1px solid #ded0ee; border-radius: 22px; background: #fff9; padding: 10px 13px; font-size: 10px; font-weight: 650; color: #795399; }
+.party-channels button[aria-pressed="true"] { color: white; background: #8260c2; border-color: #8260c2; box-shadow: 0 4px 12px #7356ed20; }
+.party-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.party-control { font-size: 9px; background: transparent; padding: 9px 11px; }
+.party-channels button:hover, .party-control:hover:not(:disabled) { border-color: #a886cb; }
+.party-logline { min-height: 32px; margin: 15px 0 0; color: #9c87a9; font: 9px/1.8 Consolas, monospace; }
+.party-cloud-stage { min-width: 0; position: relative; padding-top: 40px; }
+.party-cloud-drift { animation: cloud-drift 7s ease-in-out infinite; }
+.party-cloud { position: relative; isolation: isolate; padding: 27px 33px 23px; border: 1px solid #e4d9ed; border-radius: 52px 63px 53px 46px; background: #fffdfd; box-shadow: 0 16px 0 #e7dcf333, 0 26px 35px #76569a0b; }
+.party-cloud::before, .party-cloud::after { content: ""; position: absolute; z-index: -1; border: 1px solid #e4d9ed; border-bottom: 0; background: #fffdfd; border-radius: 90px 90px 0 0; }
+.party-cloud::before { width: 43%; height: 65px; left: 13%; top: -40px; }
+.party-cloud::after { width: 28%; height: 45px; right: 12%; top: -24px; }
+.party-cloud-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 20px; }
+.party-channel { display: inline-flex; align-items: center; gap: 7px; font-size: 7px; letter-spacing: .7px; color: #9a84ab; font-weight: 750; line-height: 1.6; }
+.party-status-dot { display: inline-block; flex-shrink: 0; width: 5px; height: 5px; border-radius: 50%; background: #8cc8a6; box-shadow: 0 0 0 4px #8cc8a620; animation: party-signal 3s ease-in-out infinite; }
+.party-cloud-face { white-space: nowrap; color: #af90c8; font: 14px Consolas, monospace; }
+#party-cloud-content { min-height: 185px; }
+.party-crew-joke { font-size: clamp(19px, 2.2vw, 25px); line-height: 1.5; letter-spacing: -.7px; font-weight: 750; color: #665074; margin: 0 0 16px; overflow-wrap: anywhere; }
+.party-cloud-caption { color: #a28caf; font-size: 9px; line-height: 1.7; }
+.party-cloud-language { font-size: 7px; color: #a68b60; letter-spacing: 1px; }
+#party-meme-setup { color: #9c83a5; font-size: 12px; line-height: 1.7; margin: 10px 0; }
+#party-meme-punch { color: #82569d; font-size: clamp(20px, 2.4vw, 27px); font-weight: 800; letter-spacing: -.6px; line-height: 1.45; margin: 0 0 14px; }
+.party-cloud-next { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; padding: 13px 0 0; margin-top: 15px; border: 0; border-top: 1px dashed #e2d5ee; background: transparent; color: #9472ac; font-size: 10px; font-weight: 650; text-align: left; }
+.party-cloud-next > span { display: grid; place-items: center; width: 27px; height: 27px; border-radius: 50%; background: #f0e7f9; font-size: 17px; }
+.party-weather-sticker { position: absolute; z-index: 1; right: -9px; top: -7px; padding: 9px 13px; border: 1px solid #ead7a6; border-radius: 9px; background: #fff4d4; color: #a0824b; font-size: 9px; transform: rotate(7deg); }
+.party-cloud-signoff { display: block; text-align: right; padding: 20px 10px 0; color: #ac90bd; font: 9px Consolas, monospace; transform: rotate(-3deg); }
+.home-page .party-manager-hero { position: relative; display: grid; place-items: center; min-height: 325px; }
+[data-party-managers] { position: relative; z-index: 1; width: min(350px, 100%); }
+.party-console { width: 100%; border: 1px solid #646077; border-radius: 14px; color: #e7dcf7; background: #292b3b; box-shadow: 9px 12px 0 #e8dff8, 0 18px 35px #7356ed14; animation: manager-dance 5s ease-in-out infinite; transform-origin: 50% 80%; }
+.party-console > summary { display: flex; align-items: center; gap: 10px; list-style: none; cursor: pointer; padding: 11px 13px; border-radius: 13px; background: #323446; }
+.party-console > summary::-webkit-details-marker { display: none; }
+.party-console[open] > summary { border-radius: 13px 13px 0 0; border-bottom: 1px solid #ffffff0f; }
 .party-console-lights { display: flex; gap: 3px; flex-shrink: 0; }
-.party-console-lights i { width: 5px; height: 5px; border-radius: 50%; background: #ef9c94; }
+.party-console-lights i { width: 4px; height: 4px; border-radius: 50%; background: #ef9c94; }
 .party-console-lights i:nth-child(2) { background: #e8c67d; }
 .party-console-lights i:nth-child(3) { background: #94c8ab; }
-.party-console-title { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 15px; font-size: 12px; font-weight: 700; letter-spacing: .1px; }
-.party-console-title small { color: #a19cb8; font: 9px/1.8 Consolas, monospace; font-weight: 400; }
-.party-console-toggle { margin-left: auto; font: 19px Consolas, monospace; color: #b4a1d3; transition: transform .2s; }
+.party-console-title { font-size: 10px; font-weight: 700; }
+.party-console-title small { display: block; margin-top: 3px; color: #a19cb8; font: 8px Consolas, monospace; font-weight: 400; }
+.party-console-toggle { margin-left: auto; font: 18px Consolas, monospace; color: #b4a1d3; }
 .party-console[open] .party-console-toggle { transform: rotate(45deg); }
-.party-console-body { padding: 19px 20px 14px; }
-.party-console-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: #a5bba9; font: 9px/1.5 Consolas, monospace; letter-spacing: .3px; margin: 0 0 16px; }
-.party-console-status .party-status-dot { width: 4px; height: 4px; }
-.party-console-language { margin-left: auto; padding: 4px 7px; color: #cab5e9; border: 1px solid #cab5e92b; border-radius: 5px; font-size: 7px; }
-.party-dialogue { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.party-dialogue article { padding: 13px 15px; border: 1px solid #ffffff0f; border-left: 2px solid #b69be9; border-radius: 4px 10px 10px 4px; background: #ffffff04; }
-.party-dialogue article:nth-child(even) { border-left-color: #94c8ab; }
-.party-dialogue .party-punchline { background: #94c8ab0b; }
-.party-console-name { display: block; color: #c5acff; font: 10px Consolas, monospace; }
-.party-dialogue article:nth-child(even) .party-console-name { color: #a6d9bb; }
-.party-console-body article p { color: #e1d8ed; font: 12px/1.8 Consolas, monospace; margin: 7px 0 0; overflow-wrap: anywhere; }
-.party-console-bottom { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 17px; }
-.party-console-command { color: #a6d9bb; font: 9px/1.8 Consolas, monospace; margin: 0; }
-.party-console-cursor { display: inline-block; color: #cfb8ff; animation: party-cursor 1.3s steps(2) infinite; }
-.party-console-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.party-console-actions button { background: #ffffff0b; border: 1px solid #c8b3e238; border-radius: 7px; color: #dbc5fa; padding: 10px 13px; font: 10px Consolas, monospace; }
-.party-console-actions button:hover:not(:disabled) { background: #ffffff15; }
-.party-console-body .party-console-footnote { color: #a6a0ba; font: 8px/1.7 Consolas, monospace; margin: 13px 0 0; }
-.party-finish-lounge { max-width: 1060px; margin: 5px auto 34px; }
-.party-host-ribbon { display: flex; align-items: center; gap: 9px; padding-top: 10px; color: #9a7aab; font-size: 9px; }
-.party-host-ribbon b { display: inline-block; color: #8e65af; padding: 6px 9px; background: #f0e5f9; border: 1px solid #e3d4ee; border-radius: 20px; font-size: 8px; letter-spacing: .5px; }
-.party-ready .brand-icon, .party-ready .crew-card, .party-ready .topics-card, .party-ready .next-card, .party-ready .board-access, .party-ready .finish-awards > span { transition: transform .25s, box-shadow .25s, border-color .25s; }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .party-ready .brand:hover .brand-icon { transform: rotate(7deg); }
-  .party-ready .crew-card:hover, .party-ready .topics-card:hover, .party-ready .next-card:hover, .party-ready .board-access:hover, .party-ready .finish-awards > span:hover { transform: translateY(-3px); border-color: #d7c6ea; box-shadow: 0 12px 26px #7356ed0b; }
-}
-.party-paused .party-status-dot, .party-paused .party-spark, .party-paused .party-console-cursor { animation-play-state: paused; }
-.party-paused .party-name, .party-paused .party-control { transition: none; }
+.party-console-body { padding: 12px 14px 10px; }
+.party-console-status { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: #a7aa9f; font: 8px/1.6 Consolas, monospace; margin-bottom: 11px; }
+#party-manager-part { white-space: nowrap; color: #9b91b6; }
+.party-dialogue { display: grid; gap: 9px; min-height: 100px; }
+.party-dialogue article { display: grid; grid-template-columns: 67px 1fr; align-items: start; gap: 8px; }
+.party-console-name { color: #bca4ec; font: 9px/1.8 Consolas, monospace; }
+.party-dialogue article:nth-child(2) .party-console-name { color: #a6d9bb; }
+.party-dialogue p { color: #e1d8ed; font: 11px/1.7 Consolas, monospace; margin: 0; overflow-wrap: anywhere; }
+.party-console-actions { display: flex; justify-content: space-between; gap: 8px; margin-top: 12px; }
+.party-console-actions button { padding: 7px 10px; border: 1px solid #c8b3e238; border-radius: 6px; color: #dbc5fa; background: #ffffff08; font: 8px Consolas, monospace; }
+.party-console-actions button:hover:not(:disabled) { background: #ffffff16; }
+.party-console-footnote { color: #a6a0ba; font: 7px/1.7 Consolas, monospace; margin: 10px 0 0; }
+.party-console:hover, .party-console:focus-within, .party-lounge:hover .party-cloud-drift, .party-lounge:focus-within .party-cloud-drift { animation-play-state: paused; }
+.party-paused .party-console, .party-paused .party-cloud-drift, .party-paused .party-status-dot { animation-play-state: paused; }
+@keyframes manager-dance { 0%, 100% { transform: translateY(0) rotate(-2deg); } 25% { transform: translateY(-6px) rotate(1deg); } 65% { transform: translateY(2px) rotate(-.5deg); } }
+@keyframes cloud-drift { 50% { transform: translateY(-8px); } }
 @keyframes party-signal { 50% { box-shadow: 0 0 0 5px #8cc8a608; } }
-@keyframes party-spark { 50% { transform: rotate(18deg) scale(1.08); } }
-@keyframes party-cursor { 50% { opacity: 0; } }
-@media (max-width: 760px) {
-  .party-lounge { margin: 22px 0; padding: 19px 16px; border-radius: 20px; }
-  .party-lounge-heading { flex-wrap: wrap; gap: 13px; margin-bottom: 18px; }
-  .party-lounge-heading .eyebrow { font-size: 7px; letter-spacing: 1.2px; }
-  .party-lounge-heading h2 { font-size: 26px; }
-  .party-lounge-heading p { font-size: 10px; }
-  .party-lounge-heading > .party-control { font-size: 9px; padding: 8px 12px; }
-  .party-lounge-grid { grid-template-columns: 1fr; gap: 17px; }
-  .party-spotlight { padding: 19px; }
-  .party-person-row { margin: 22px 0 16px; }
-  .party-person-row h3 { font-size: 23px; }
-  .party-micro { font-size: 6px; letter-spacing: .7px; }
-  .party-channel { font-size: 6px; }
-  .party-count { font-size: 9px; }
-  .party-crew-joke { min-height: 102px; font-size: 17px; }
-  .party-actions { gap: 8px; }
-  .party-actions .button { font-size: 10px; padding: 11px 12px; }
-  .party-actions .party-control { font-size: 9px; padding: 10px; }
-  .party-meme { padding: 19px; transform: none; }
-  #party-meme-punch { font-size: 23px; min-height: 65px; }
-  .party-meme-footer > span { max-width: 150px; }
-  .party-cast summary small { width: 100%; order: 2; }
-  .party-cast summary::after { align-self: flex-start; }
-  .party-cast summary b { font-size: 7px; margin-left: 3px; }
-  .party-name { font-size: 10px; padding: 9px 12px; }
-  .party-cast-buttons { gap: 6px; }
-  .party-console-slot { margin-top: 0; margin-bottom: 20px; }
-  .finish-page .party-console-slot { padding-left: 18px; padding-right: 18px; }
-  .party-console > summary { padding: 13px 14px; }
-  .party-console-title { display: block; font-size: 11px; }
-  .party-console-title small { display: block; margin-top: 2px; font-size: 8px; }
-  .party-console-body { padding: 15px 13px 13px; }
-  .party-console-status { gap: 7px; font-size: 8px; }
-  .party-console-language { font-size: 6px; }
-  .party-dialogue { grid-template-columns: 1fr; gap: 9px; }
-  .party-dialogue article { padding: 11px 12px; }
-  .party-console-body article p { font-size: 11px; line-height: 1.8; }
-  .party-console-actions { width: 100%; }
-  .party-console-actions button { flex: 1; padding: 10px; font-size: 9px; }
-  .party-finish-lounge { margin: 0 18px 30px; }
-  .party-host-ribbon { padding-top: 0; font-size: 8px; gap: 7px; flex-wrap: wrap; line-height: 1.7; }
+@media (max-width: 900px) {
+  .party-lounge { gap: 24px; padding: 35px 25px; }
+  .party-cloud { padding: 23px; }
+  .party-lounge-copy h2 { font-size: 33px; }
 }
-@media (max-width: 360px) {
-  .party-lounge { padding: 18px 13px; }
-  .party-lounge-heading h2 { font-size: 23px; }
-  .party-spotlight { padding: 17px 14px; }
-  .party-person-row { gap: 9px; }
-  .party-person-row h3 { font-size: 21px; }
-  .party-avatar { width: 42px; height: 42px; font-size: 15px; border-radius: 13px; }
-  .party-spark { font-size: 27px; }
-  .party-crew-joke { font-size: 16px; }
-  .party-actions .button, .party-actions .party-control { padding: 10px; font-size: 9px; }
-  .party-meme { padding: 17px 14px; }
-  .party-meme-footer { gap: 9px; }
-  .party-meme-footer > span { font-size: 8px; }
-  .party-cast summary { font-size: 11px; }
-  .party-cast summary b { padding: 3px 5px; font-size: 6px; }
+@media (max-width: 760px) {
+  .home-page .party-manager-hero { min-height: 290px; width: 100%; margin-top: 30px; }
+  [data-party-managers] { width: min(330px, calc(100% - 12px)); }
+  .party-lounge { grid-template-columns: 1fr; gap: 35px; margin: 32px 0; padding: 28px 20px 20px; }
+  .party-lounge-copy h2 { font-size: 33px; }
+  #party-lobby-status { max-width: none; font-size: 11px; }
+  .party-channels { margin: 17px 0 13px; }
+  .party-channels button { font-size: 10px; }
+  .party-cloud { padding: 23px 20px 17px; border-radius: 32px 38px 35px 30px; }
+  .party-cloud::before { height: 50px; top: -31px; }
+  .party-cloud::after { height: 36px; top: -21px; }
+  .party-weather-sticker { font-size: 8px; right: 0; }
+  .party-cloud-top { margin-bottom: 15px; }
+  .party-channel { font-size: 6px; letter-spacing: .4px; }
+  .party-cloud-face { font-size: 11px; }
+  .party-crew-joke { font-size: 20px; letter-spacing: -.4px; }
+  #party-meme-punch { font-size: 22px; }
+  .party-console-body { padding: 11px 12px 10px; }
+  .party-dialogue article { grid-template-columns: 58px 1fr; gap: 7px; }
+  .party-console-name { font-size: 8px; }
+  .party-dialogue p { font-size: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .party-status-dot, .party-spark, .party-console-cursor { animation: none; }
-  .party-control, .party-name, .party-console-toggle, .party-ready .brand-icon, .party-ready .crew-card, .party-ready .topics-card, .party-ready .next-card, .party-ready .board-access, .party-ready .finish-awards > span { transition: none; }
+  .party-console, .party-cloud-drift, .party-status-dot { animation: none; }
 }
