@@ -17,7 +17,6 @@ const job: Parameters<typeof composeEmail>[0] = {
       {
         rank: 1,
         name: "<b>Test Pal</b>",
-        redmondId: "REDMOND\\sc-pal",
         score: 1,
         total: 10,
         answered: 1,
@@ -27,7 +26,6 @@ const job: Parameters<typeof composeEmail>[0] = {
       {
         rank: 2,
         name: "=Spreadsheet",
-        redmondId: null,
         score: 0,
         total: 10,
         answered: 0,
@@ -46,10 +44,9 @@ const job: Parameters<typeof composeEmail>[0] = {
   players: [
     {
       name: "<b>Test Pal</b>",
-      redmondId: "REDMOND\\sc-pal",
       answers: { q01: 0 },
     },
-    { name: "=Spreadsheet", redmondId: null, answers: {} },
+    { name: "=Spreadsheet", answers: {} },
   ],
 };
 const options = {
@@ -82,7 +79,7 @@ Deno.test("Results email contains a professional summary and all recorded answer
     Uint8Array.from(atob(mail.attachment[0].content), (c) => c.charCodeAt(0)),
   );
   assert(
-    csv.includes("REDMOND\\sc-pal") && csv.includes("Policy café") &&
+    csv.includes("Test Pal") && csv.includes("Policy café") &&
       csv.includes("Not answered"),
     "Missing answer records or Unicode",
   );
@@ -103,6 +100,33 @@ Deno.test("Results email contains a professional summary and all recorded answer
       csv.includes('"Gold"') && csv.includes('"39.452s"') &&
       mail.textContent.includes("Exact score-and-time ties share a rank"),
     "Medals, precise times, or score-first ranking rules are missing",
+  );
+});
+
+Deno.test("Email and its CSV never expose workplace IDs from legacy payloads", () => {
+  const legacy = {
+    ...job,
+    board: {
+      ...job.board,
+      rows: job.board.rows.map((row) => ({
+        ...row,
+        redmondId: "REDMOND\\sc-legacy-hidden",
+      })),
+    },
+    players: job.players.map((player) => ({
+      ...player,
+      redmondId: "REDMOND\\sc-legacy-hidden",
+    })),
+  };
+  const mail = composeEmail(legacy, options.senderEmail);
+  const csv = new TextDecoder().decode(
+    Uint8Array.from(atob(mail.attachment[0].content), (c) => c.charCodeAt(0)),
+  );
+  assert(
+    !/REDMOND|sc-legacy-hidden/.test(
+      mail.htmlContent + mail.textContent + csv,
+    ),
+    "Removed workplace IDs reached an email or CSV",
   );
 });
 

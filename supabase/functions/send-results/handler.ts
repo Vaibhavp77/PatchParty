@@ -8,7 +8,6 @@ type Question = {
 type Row = {
   rank: number;
   name: string;
-  redmondId: string | null;
   score: number;
   total: number;
   answered: number;
@@ -24,7 +23,6 @@ type Job = {
   questions: Question[];
   players: {
     name: string;
-    redmondId: string | null;
     answers: Record<string, number>;
   }[];
 };
@@ -81,26 +79,25 @@ export function composeEmail(job: Job, senderEmail: string) {
   const summary =
     `${rows.length} participants | ${completed} final submissions | Average score: ${average}/10`;
   const textRows = rows.map((r) =>
-    `${r.rank}. ${medal(r) ? medal(r) + " | " : ""}${r.name} (${
-      r.redmondId || "ID not recorded"
-    }) - ${r.score}/${r.total}; ${duration(r)}; ${r.answered}/10 answered; ${
-      r.submitted ? "Submitted" : "Time expired"
-    }`
+    `${r.rank}. ${
+      medal(r) ? medal(r) + " | " : ""
+    }${r.name} - ${r.score}/${r.total}; ${
+      duration(r)
+    }; ${r.answered}/10 answered; ${r.submitted ? "Submitted" : "Time expired"}`
   );
   const tableRows = rows.map((r) =>
     `<tr><td>${escape(r.rank)}</td><td>${medal(r)}</td><td>${
       escape(r.name)
-    }</td><td>${escape(r.redmondId || "Not recorded")}</td><td>${
-      escape(r.score)
-    }/${escape(r.total)}</td><td>${duration(r)}</td><td>${
-      escape(r.answered)
-    }/10</td><td>${r.submitted ? "Submitted" : "Time expired"}</td></tr>`
+    }</td><td>${escape(r.score)}/${escape(r.total)}</td><td>${
+      duration(r)
+    }</td><td>${escape(r.answered)}/10</td><td>${
+      r.submitted ? "Submitted" : "Time expired"
+    }</td></tr>`
   ).join("");
   const csvRows: unknown[][] = [[
     "Rank",
     "Medal",
     "Display name",
-    "REDMOND ID",
     "Score",
     "Total",
     "Time taken",
@@ -121,7 +118,6 @@ export function composeEmail(job: Job, senderEmail: string) {
         row.rank,
         medal(row),
         player.name,
-        player.redmondId || "Not recorded",
         row.score,
         row.total,
         duration(row),
@@ -152,17 +148,17 @@ export function composeEmail(job: Job, senderEmail: string) {
     textContent:
       `Hello,\n\nPlease find the results of our ConfigMgr/MECM team quiz, completed on ${date} IST.\n\n${summary}\n\n${
         textRows.join("\n") || "No participants registered."
-      }\n\n${rankingRule}\n\nThe attached CSV includes every recorded answer, correct answer, and individual score. Saved answers from unfinished participants are included; unanswered questions score zero.\n\nOrganizer-only leaderboard: ${boardUrl}\nThe organizer password is required; participant IDs and results are not public.\n\nThank you,\nPatch Party`,
+      }\n\n${rankingRule}\n\nThe attached CSV includes every recorded answer, correct answer, and individual score. Saved answers from unfinished participants are included; unanswered questions score zero.\n\nOrganizer-only leaderboard: ${boardUrl}\nThe organizer password is required; team results are not public.\n\nThank you,\nPatch Party`,
     htmlContent:
       `<!doctype html><html><body style="margin:0;background:#f5f3fb;font-family:Arial,sans-serif;color:#25223c"><div style="max-width:900px;margin:24px auto;background:white;padding:28px;border-radius:16px"><h1 style="color:#7356ed">Patch Party: Team Quiz Results</h1><p>Hello,</p><p>Please find the results of our <strong>ConfigMgr/MECM team quiz</strong>, completed on ${
         escape(date)
       } IST.</p><p style="padding:16px;background:#f1ecff;border-radius:10px"><strong>${
         escape(summary)
-      }</strong></p><p>${rankingRule}</p><div style="overflow-x:auto"><table cellpadding="10" cellspacing="0" border="1" style="border-collapse:collapse;border-color:#e7e0f7;width:100%;text-align:left;font-size:13px"><thead style="background:#f1ecff"><tr><th>Rank</th><th>Medal</th><th>Teammate</th><th>REDMOND ID</th><th>Score</th><th>Time taken</th><th>Answered</th><th>Status</th></tr></thead><tbody>${
-        tableRows || '<tr><td colspan="8">No participants registered.</td></tr>'
+      }</strong></p><p>${rankingRule}</p><div style="overflow-x:auto"><table cellpadding="10" cellspacing="0" border="1" style="border-collapse:collapse;border-color:#e7e0f7;width:100%;text-align:left;font-size:13px"><thead style="background:#f1ecff"><tr><th>Rank</th><th>Medal</th><th>Teammate</th><th>Score</th><th>Time taken</th><th>Answered</th><th>Status</th></tr></thead><tbody>${
+        tableRows || '<tr><td colspan="7">No participants registered.</td></tr>'
       }</tbody></table></div><p>The <strong>attached CSV</strong> includes every recorded answer, the correct answers, and individual scores. Saved answers from unfinished participants are included. Unanswered questions score zero.</p><p><a href="${
         escape(boardUrl)
-      }" style="color:#7356ed">Open organizer-only leaderboard</a></p><p style="font-size:12px;color:#676378">The organizer password is required. Participant IDs and results are not public.</p><p>Thank you,<br><strong>Patch Party</strong></p></div></body></html>`,
+      }" style="color:#7356ed">Open organizer-only leaderboard</a></p><p style="font-size:12px;color:#676378">The organizer password is required. Team results are not public.</p><p>Thank you,<br><strong>Patch Party</strong></p></div></body></html>`,
     attachment: [{
       name: `patch-party-results-${job.roundId.slice(0, 8)}.csv`,
       content,

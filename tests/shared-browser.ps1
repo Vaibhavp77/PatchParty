@@ -93,16 +93,14 @@ try {
     Wait-Js "document.querySelector('#play-open')?.disabled === false"
     $null = Js "document.querySelector('#play-open').click()"
     Wait-Js "document.querySelector('#join-dialog').open"
+    Browser-Assert (Js "document.querySelectorAll('#join-form input').length === 1 && !document.body.textContent.includes('REDMOND') && document.querySelector('#player-redmond-id') === null") 'Joining asks only for a display name with no workplace ID field or copy'
+    $null = Js "document.querySelector('#join-form').requestSubmit(document.querySelector('#join-form button[type=submit]'))"
+    Browser-Assert (Js "!document.querySelector('#player-name').checkValidity() && document.querySelector('#join-dialog').open && !window.fixtureCalls.includes('quiz_join_round')") 'A display name is still required'
     $null = Js "document.querySelector('#player-name').value = '<img src=x onerror=alert(1)> Pal'; document.querySelector('#join-form').requestSubmit(document.querySelector('#join-form button[type=submit]'))"
-    Browser-Assert (Js "!document.querySelector('#player-redmond-id').checkValidity() && document.querySelector('#join-dialog').open && !window.fixtureCalls.includes('quiz_join_round')") 'A REDMOND ID is required immediately after the display name'
-    Browser-Assert (Js "document.querySelector('#player-name').nextElementSibling.htmlFor === 'player-redmond-id' && document.querySelector('#player-redmond-id').placeholder === 'REDMOND\\sc-*******'") 'REDMOND ID prompt follows the name and shows the requested gray example'
-    $null = Js "document.querySelector('#player-redmond-id').value = document.querySelector('#player-redmond-id').placeholder"
-    Browser-Assert (Js "!document.querySelector('#player-redmond-id').checkValidity()") 'The placeholder cannot be submitted as an actual REDMOND ID'
-    $null = Js "document.querySelector('#player-redmond-id').value = 'REDMOND\\sc-browserpal'; document.querySelector('#join-form').requestSubmit(document.querySelector('#join-form button[type=submit]'))"
     Wait-Js "document.querySelector('#round-note').textContent.includes('registered')"
     Browser-Assert (Js "localStorage.getItem('patchparty-member:11111111-1111-4111-8111-111111111111') !== null") 'Joining stores the participant resume capability'
     Browser-Assert (Js "document.querySelectorAll('#round-note img').length === 0") 'Lobby displays names as text'
-    Browser-Assert (Js "JSON.parse(localStorage.getItem('test-shared-state')).redmondId === 'REDMOND\\sc-browserpal' && [...document.querySelectorAll('[data-organizer-only]')].every(e => e.hidden)") 'Registration saves the ID and keeps leaderboard links hidden for participants'
+    Browser-Assert (Js "Object.keys(window.fixtureJoin).sort().join(',') === 'p_name,p_round_id' && [...document.querySelectorAll('[data-organizer-only]')].every(e => e.hidden)") 'Name-only registration sends no workplace ID and keeps leaderboard links hidden for participants'
     $null = Js "document.querySelector('#organizer-open').click(); document.querySelector('#organizer-password').value = 'browser-only-fixture'; document.querySelector('#organizer-form').requestSubmit(document.querySelector('#organizer-form button[type=submit]'))"
     Wait-Js "!document.querySelector('#organizer-controls').hidden"
     Browser-Assert (Js "[...document.querySelectorAll('[data-organizer-only]')].every(e => !e.hidden)") 'Verified organizer login reveals leaderboard links'
@@ -176,7 +174,7 @@ try {
     $null = Js "document.querySelector('#board-password').value = 'browser-only-fixture'; document.querySelector('#board-login-form').requestSubmit(document.querySelector('#board-login-form button'))"
     Wait-Js "!document.querySelector('#board-published')?.hidden && document.querySelector('#board-rows')?.children.length === 3"
     Browser-Assert (Js "document.querySelectorAll('#board-rows tr').length === 3") 'Shared deadline reveals every returned participant'
-    Browser-Assert (Js "document.querySelector('#board-rows').textContent.includes('REDMOND\\sc-browserpal')") 'Only authenticated organizer results include REDMOND IDs'
+    Browser-Assert (Js "!document.body.textContent.includes('REDMOND') && document.querySelectorAll('.board-table thead th').length === 6") 'Organizer leaderboard does not display workplace ID columns or historical identifiers'
     Browser-Assert (Js "document.querySelector('.celebration-burst') !== null") 'Published team results trigger a brief celebration'
     Browser-Assert (Js "document.querySelectorAll('[class*=meme]').length === 0") 'Published leaderboard contains no meme content'
     Browser-Assert (Js "document.querySelector('#board-rows').textContent.includes('<img src=x') && document.querySelectorAll('#board-rows img').length === 0") 'Published display names cannot create HTML'
@@ -197,7 +195,7 @@ try {
     Browser-Assert (Js "document.querySelectorAll('#my-review .review-item').length === 10") 'Participant gets their own post-deadline answer review'
     $null = Js "window.csvBlob = null; window.URL.createObjectURL = b => { window.csvBlob = b; return 'blob:fixture'; }; HTMLAnchorElement.prototype.click = function(){}; document.querySelector('#download-board').click()"
     Browser-Assert (Js "(await window.csvBlob.text()).includes(`"'\u003dSpreadsheet Pal`")") 'Leaderboard CSV neutralizes spreadsheet formulas'
-    Browser-Assert (Js "(await window.csvBlob.text()).includes('REDMOND ID') && (await window.csvBlob.text()).includes('REDMOND\\sc-browserpal')") 'Organizer CSV includes each recorded REDMOND ID'
+    Browser-Assert (Js "!(await window.csvBlob.text()).includes('REDMOND') && !(await window.csvBlob.text()).includes('sc-legacy-hidden')") 'Organizer CSV excludes historical workplace IDs as well as the removed column'
     Browser-Assert (Js "(await window.csvBlob.text()).includes('Medal') && (await window.csvBlob.text()).includes('Time taken') && (await window.csvBlob.text()).includes('Gold') && (await window.csvBlob.text()).includes('39s')") 'Leaderboard CSV preserves medal awards and time taken'
     $null = Cdp 'Emulation.setDeviceMetricsOverride' @{ width = 320; height = 844; deviceScaleFactor = 1; mobile = $true }
     Browser-Assert (Js "document.documentElement.scrollWidth <= innerWidth") 'Mobile leaderboard has no page overflow'

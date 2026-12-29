@@ -23,12 +23,9 @@
         player: state.joined && args.p_member_token ? { name: state.name, answers: state.answers, submittedAt: state.submittedAt } : null
       };
     } else if (name === "quiz_join_round") {
-      if (!/^REDMOND\\sc-[a-z0-9][a-z0-9._-]*$/i.test(args.p_redmond_id || "")) {
-        return new Response(JSON.stringify({ message: "Enter your Microsoft REDMOND ID." }), { status: 400 });
-      }
+      window.fixtureJoin = args;
       state.joined = true;
       state.name = args.p_name;
-      state.redmondId = args.p_redmond_id;
       result = { memberToken: "22222222-2222-4222-8222-222222222222" };
     } else if (name === "quiz_admin_login") {
       if (args.p_password === "wrong") return new Response(JSON.stringify({ error: "That organizer password is not correct." }));
@@ -69,7 +66,7 @@
         return new Response(JSON.stringify({ message: "Organizer session expired. Please sign in again." }), { status: 400 });
       }
       const rows = state.rows || [
-        { rank: 1, name: state.name, redmondId: state.redmondId, score: 10, total: 10, answered: 10, submitted: true, elapsedMs: 39000 },
+        { rank: 1, name: state.name, redmondId: "REDMOND\\sc-legacy-hidden", score: 10, total: 10, answered: 10, submitted: true, elapsedMs: 39000 },
         { rank: 2, name: "=Spreadsheet Pal", redmondId: "REDMOND\\sc-sheet", score: 10, total: 10, answered: 10, submitted: true, elapsedMs: 51000 },
         { rank: 3, name: "Bronze Pal", redmondId: "REDMOND\\sc-bronze", score: 9, total: 10, answered: 9, submitted: true, elapsedMs: 20000 }
       ];

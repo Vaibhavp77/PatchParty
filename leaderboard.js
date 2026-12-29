@@ -34,7 +34,7 @@
     }).join("");
     $("#winner-podium").innerHTML = winners;
     $("#board-winners").hidden = !winners;
-    $("#board-rows").innerHTML = board.rows.length ? board.rows.map((row) => `<tr><td><span class="rank-badge ${medals[row.rank] ? `medal-${medals[row.rank].toLowerCase()}` : ""}"${medals[row.rank] ? ` aria-label="${medals[row.rank]} medal, rank ${row.rank}"` : ""}>${row.rank}</span></td><th scope="row">${escape(row.name)}</th><td>${escape(row.redmondId || "Not recorded")}</td><td class="score-cell">${row.score} / ${row.total}</td><td class="time-cell">${duration(row)}</td><td>${row.answered} / 10</td><td><span class="finish-badge">${row.submitted ? "Submitted" : "Time expired"}</span></td></tr>`).join("") : `<tr><td colspan="7">No participants registered for this round.</td></tr>`;
+    $("#board-rows").innerHTML = board.rows.length ? board.rows.map((row) => `<tr><td><span class="rank-badge ${medals[row.rank] ? `medal-${medals[row.rank].toLowerCase()}` : ""}"${medals[row.rank] ? ` aria-label="${medals[row.rank]} medal, rank ${row.rank}"` : ""}>${row.rank}</span></td><th scope="row">${escape(row.name)}</th><td class="score-cell">${row.score} / ${row.total}</td><td class="time-cell">${duration(row)}</td><td>${row.answered} / 10</td><td><span class="finish-badge">${row.submitted ? "Submitted" : "Time expired"}</span></td></tr>`).join("") : `<tr><td colspan="6">No participants registered for this round.</td></tr>`;
   }
   function syncMotionPreference() {
     $("#medal-motion").hidden = motionPreference.matches;
@@ -127,7 +127,7 @@
       if (/^\s*[=+\-@]/.test(text)) text = "'" + text;
       return `"${text.replaceAll('"', '""')}"`;
     };
-    const rows = [["Rank", "Medal", "Display name", "REDMOND ID", "Score", "Total", "Time taken", "Answered", "Status"], ...board.rows.map((row) => [row.rank, medals[row.rank] || "", row.name, row.redmondId || "Not recorded", row.score, row.total, duration(row), row.answered, row.submitted ? "Submitted" : "Time expired"])];
+    const rows = [["Rank", "Medal", "Display name", "Score", "Total", "Time taken", "Answered", "Status"], ...board.rows.map((row) => [row.rank, medals[row.rank] || "", row.name, row.score, row.total, duration(row), row.answered, row.submitted ? "Submitted" : "Time expired"])];
     const url = URL.createObjectURL(new Blob(["\ufeff" + rows.map((row) => row.map(cell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;

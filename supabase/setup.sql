@@ -35,10 +35,6 @@ create table if not exists quiz_private.players (
   submitted_at timestamptz
 );
 create unique index if not exists quiz_player_names on quiz_private.players(round_id, lower(name));
-alter table quiz_private.players add column if not exists redmond_id text
-  check (redmond_id is null or (char_length(redmond_id) <= 80 and redmond_id ~* '^REDMOND\\sc-[a-z0-9][a-z0-9._-]*$'));
-create unique index if not exists quiz_player_redmond_ids
-  on quiz_private.players(round_id, lower(redmond_id)) where redmond_id is not null;
 create index if not exists quiz_player_rounds on quiz_private.players(round_id);
 create index if not exists quiz_round_order on quiz_private.rounds(created_at desc);
 create table if not exists quiz_private.email_settings (
@@ -235,8 +231,8 @@ begin
 end;
 $$;
 
-drop function if exists public.quiz_join_round(uuid, text);
-create or replace function public.quiz_join_round(p_round_id uuid, p_name text, p_redmond_id text)
+drop function if exists public.quiz_join_round(uuid, text, text);
+create or replace function public.quiz_join_round(p_round_id uuid, p_name text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v_round quiz_private.rounds; v_player quiz_private.players;
 begin
@@ -248,19 +244,11 @@ begin
   if char_length(btrim(p_name)) not between 1 and 40 or p_name is null then
     raise exception 'Choose a display name with 1 to 40 characters.';
   end if;
-  if p_redmond_id is null or char_length(btrim(p_redmond_id)) > 80 or
-     btrim(p_redmond_id) !~* '^REDMOND\\sc-[a-z0-9][a-z0-9._-]*$' then
-    raise exception 'Enter your Microsoft REDMOND ID in the format REDMOND\sc-youralias.';
-  end if;
-  if exists (select 1 from quiz_private.players where round_id = p_round_id and
-             lower(redmond_id) = lower(btrim(p_redmond_id))) then
-    raise exception 'That REDMOND ID is already registered in this round. Resume using your original browser.';
-  end if;
   if (select count(*) from quiz_private.players where round_id = p_round_id) >= 27 then
     raise exception 'All 27 places in this round are taken.';
   end if;
-  insert into quiz_private.players(round_id, name, redmond_id)
-    values (p_round_id, btrim(p_name), 'REDMOND\' || lower(substr(btrim(p_redmond_id), 9))) returning * into v_player;
+  insert into quiz_private.players(round_id, name)
+    values (p_round_id, btrim(p_name)) returning * into v_player;
   return jsonb_build_object('memberToken', v_player.member_token, 'name', v_player.name, 'serverNow', clock_timestamp());
 exception when unique_violation then
   raise exception 'That display name is already in this round. Choose a distinct name.';
@@ -329,7 +317,7 @@ begin
     select dense_rank() over (order by scored.score desc, scored."elapsedMs") as rank,
       scored.*, ceil(scored."elapsedMs" / 1000.0)::integer as seconds
     from (
-      select p.name, p.redmond_id as "redmondId",
+      select p.name,
         (select count(*) from jsonb_array_elements(v_round.questions) q
          where p.answers->>(q->>'id') = q->>'answer')::integer as score,
         10 as total,
@@ -416,7 +404,7 @@ begin
   return jsonb_build_object('roundId', v_job.round_id, 'claimToken', v_job.claim_token,
     'recipient', v_job.recipient, 'board', quiz_private.round_results(v_job.round_id),
     'questions', v_round.questions,
-    'players', coalesce((select jsonb_agg(jsonb_build_object('name', name, 'redmondId', redmond_id, 'answers', answers))
+    'players', coalesce((select jsonb_agg(jsonb_build_object('name', name, 'answers', answers))
       from quiz_private.players where round_id = v_job.round_id), '[]'::jsonb));
 end;
 $$;
@@ -463,7 +451,7 @@ revoke all on function public.quiz_admin_status(uuid) from public;
 revoke all on function public.quiz_admin_create_round(uuid, jsonb) from public;
 revoke all on function public.quiz_admin_start_round(uuid, uuid) from public;
 revoke all on function public.quiz_get_round(uuid) from public;
-revoke all on function public.quiz_join_round(uuid, text, text) from public;
+revoke all on function public.quiz_join_round(uuid, text) from public;
 revoke all on function public.quiz_save_answer(uuid, text, integer) from public;
 revoke all on function public.quiz_submit_round(uuid) from public;
 revoke all on function public.quiz_round_status(uuid) from public;
@@ -472,7 +460,7 @@ revoke all on function public.quiz_my_result(uuid) from public;
 grant execute on function public.quiz_admin_login(text), public.quiz_admin_logout(uuid),
   public.quiz_admin_status(uuid), public.quiz_admin_create_round(uuid, jsonb),
   public.quiz_admin_start_round(uuid, uuid), public.quiz_get_round(uuid),
-  public.quiz_join_round(uuid, text, text), public.quiz_save_answer(uuid, text, integer),
+  public.quiz_join_round(uuid, text), public.quiz_save_answer(uuid, text, integer),
   public.quiz_submit_round(uuid), public.quiz_round_status(uuid),
   public.quiz_leaderboard(uuid, uuid), public.quiz_my_result(uuid)
   to anon, authenticated;

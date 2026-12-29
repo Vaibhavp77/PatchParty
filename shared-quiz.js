@@ -73,7 +73,7 @@
     } else {
       button.textContent = player ? "Continue my round →" : round.status === "active" ? "Join the live round →" : "Join round →";
       button.disabled = !player && round.joined >= round.capacity;
-      $("#round-note").textContent = round.status === "active" ? "The clock is shared. Late arrivals only get the remaining time." : "Enter your display name and REDMOND ID before the organizer starts.";
+      $("#round-note").textContent = round.status === "active" ? "The clock is shared. Late arrivals only get the remaining time." : "Enter your display name before the organizer starts.";
     }
     updateClocks();
   }
@@ -147,9 +147,7 @@
     event.submitter.disabled = true;
     $("#join-error").textContent = "";
     try {
-      const redmondId = $("#player-redmond-id").value.trim();
-      if (!/^REDMOND\\sc-[a-z0-9][a-z0-9._-]*$/i.test(redmondId)) throw new Error("Enter your Microsoft REDMOND ID as REDMOND\\sc-youralias.");
-      const joined = await api.rpc("quiz_join_round", { p_round_id: round.id, p_name: $("#player-name").value.trim(), p_redmond_id: redmondId });
+      const joined = await api.rpc("quiz_join_round", { p_round_id: round.id, p_name: $("#player-name").value.trim() });
       token = joined.memberToken;
       const stored = api.storeMember(round.id, token);
       closeDialog("join-dialog");
