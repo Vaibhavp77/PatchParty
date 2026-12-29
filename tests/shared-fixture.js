@@ -68,12 +68,14 @@
       if (!state.adminValid || args.p_admin_token !== "33333333-3333-4333-8333-333333333333") {
         return new Response(JSON.stringify({ message: "Organizer session expired. Please sign in again." }), { status: 400 });
       }
+      const rows = state.rows || [
+        { rank: 1, name: state.name, redmondId: state.redmondId, score: 10, total: 10, answered: 10, submitted: true, elapsedMs: 39000 },
+        { rank: 2, name: "=Spreadsheet Pal", redmondId: "REDMOND\\sc-sheet", score: 10, total: 10, answered: 10, submitted: true, elapsedMs: 51000 },
+        { rank: 3, name: "Bronze Pal", redmondId: "REDMOND\\sc-bronze", score: 9, total: 10, answered: 9, submitted: true, elapsedMs: 20000 }
+      ];
       result = {
-        published: Boolean(ended), roundId: id, endsAt: state.endsAt, joined: 2,
-        ...(ended ? { rows: [
-          { rank: 1, name: state.name, redmondId: state.redmondId, score: 10, total: 10, answered: 10, submitted: true },
-          { rank: 2, name: "=Spreadsheet Pal", redmondId: "REDMOND\\sc-sheet", score: 2, total: 10, answered: 3, submitted: false }
-        ] } : {})
+        published: Boolean(ended), roundId: id, endsAt: state.endsAt, joined: rows.length,
+        ...(ended ? { rows } : {})
       };
     } else if (name === "quiz_my_result") {
       result = { questions, answers: state.answers };

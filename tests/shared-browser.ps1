@@ -10,7 +10,7 @@ if ($Serve) {
             $context = $server.GetContext()
             $relative = $context.Request.Url.AbsolutePath -replace '^/PatchParty/', ''
             if ($relative -eq '') { $relative = 'index.html' }
-            $allowed = @('index.html', 'leaderboard.html', 'finish.html', 'styles.css', 'finish.css', 'shared-api.js', 'shared-quiz.js', 'leaderboard.js', 'finish.js', 'celebration.js', 'supabase-config.js', 'questions.json', 'wwwroot/styles.css', 'wwwroot/favicon.svg', 'assets/thank-you/thank-you-dog.jpg')
+            $allowed = @('index.html', 'leaderboard.html', 'finish.html', 'styles.css', 'finish.css', 'leaderboard-medals.css', 'shared-api.js', 'shared-quiz.js', 'leaderboard.js', 'finish.js', 'celebration.js', 'supabase-config.js', 'questions.json', 'wwwroot/styles.css', 'wwwroot/favicon.svg', 'assets/thank-you/thank-you-dog.jpg')
             if ($context.Request.Url.AbsolutePath.StartsWith('/PatchParty/') -and $relative -in $allowed) {
                 $file = Join-Path $root ($relative.Replace('/', '\'))
                 $context.Response.ContentType = switch ([IO.Path]::GetExtension($file)) {
@@ -174,28 +174,56 @@ try {
     Wait-Js "document.querySelector('#board-login-error').textContent.includes('not correct')"
     Browser-Assert (Js "document.querySelector('#board-published').hidden") 'An incorrect organizer password does not unlock the leaderboard'
     $null = Js "document.querySelector('#board-password').value = 'browser-only-fixture'; document.querySelector('#board-login-form').requestSubmit(document.querySelector('#board-login-form button'))"
-    Wait-Js "!document.querySelector('#board-published')?.hidden && document.querySelector('#board-rows')?.children.length === 2"
-    Browser-Assert (Js "document.querySelectorAll('#board-rows tr').length === 2") 'Shared deadline reveals every returned participant'
+    Wait-Js "!document.querySelector('#board-published')?.hidden && document.querySelector('#board-rows')?.children.length === 3"
+    Browser-Assert (Js "document.querySelectorAll('#board-rows tr').length === 3") 'Shared deadline reveals every returned participant'
     Browser-Assert (Js "document.querySelector('#board-rows').textContent.includes('REDMOND\\sc-browserpal')") 'Only authenticated organizer results include REDMOND IDs'
     Browser-Assert (Js "document.querySelector('.celebration-burst') !== null") 'Published team results trigger a brief celebration'
     Browser-Assert (Js "document.querySelectorAll('[class*=meme]').length === 0") 'Published leaderboard contains no meme content'
     Browser-Assert (Js "document.querySelector('#board-rows').textContent.includes('<img src=x') && document.querySelectorAll('#board-rows img').length === 0") 'Published display names cannot create HTML'
+    Browser-Assert (Js "document.querySelectorAll('.winner-card').length === 3 && document.querySelector('.winner-card.medal-gold').textContent.includes('39s') && document.querySelector('.winner-card.medal-silver').textContent.includes('51s') && document.querySelector('.winner-card.medal-bronze').textContent.includes('20s')") 'Organizer podium shows gold, silver and bronze in server score-first and time-second order'
+    Browser-Assert (Js "document.querySelector('#winner-podium').textContent.includes('<img src=x') && document.querySelectorAll('#winner-podium img').length === 0 && document.querySelectorAll('#board-rows .time-cell').length === 3") 'Podium escapes names and leaderboard includes each server-measured time'
+    Browser-Assert (Js "getComputedStyle(document.querySelector('.medal-emblem')).animationName === 'medal-glow'") 'Winner medals have a lively glow'
+    $null = Js "document.querySelector('#medal-motion').click()"
+    Browser-Assert (Js "getComputedStyle(document.querySelector('.medal-emblem')).animationName === 'none' && document.querySelector('#medal-motion').getAttribute('aria-pressed') === 'true'") 'Organizer can pause the looping medal glow'
+    $null = Js "document.querySelector('#medal-motion').click(); window.originalMedal = document.querySelector('.medal-emblem'); window.originalPolls = window.fixtureCalls.filter(x => x === 'quiz_leaderboard').length"
+    Wait-Js "window.fixtureCalls.filter(x => x === 'quiz_leaderboard').length > window.originalPolls"
+    Browser-Assert (Js "document.querySelector('.medal-emblem') === window.originalMedal") 'Organizer authentication polling does not recreate medals or restart their animations'
+    $null = Cdp 'Emulation.setEmulatedMedia' @{ features = @(@{ name = 'prefers-reduced-motion'; value = 'reduce' }) }
+    Wait-Js "document.querySelector('#medal-motion').hidden"
+    Browser-Assert (Js "getComputedStyle(document.querySelector('.medal-emblem')).animationName === 'none'") 'Reduced-motion preference makes medals still'
+    $null = Cdp 'Emulation.setEmulatedMedia' @{ features = @(@{ name = 'prefers-reduced-motion'; value = 'no-preference' }) }
+    Screenshot 'winner-medals-desktop'
     Wait-Js "!document.querySelector('#my-review').hidden"
     Browser-Assert (Js "document.querySelectorAll('#my-review .review-item').length === 10") 'Participant gets their own post-deadline answer review'
     $null = Js "window.csvBlob = null; window.URL.createObjectURL = b => { window.csvBlob = b; return 'blob:fixture'; }; HTMLAnchorElement.prototype.click = function(){}; document.querySelector('#download-board').click()"
     Browser-Assert (Js "(await window.csvBlob.text()).includes(`"'\u003dSpreadsheet Pal`")") 'Leaderboard CSV neutralizes spreadsheet formulas'
     Browser-Assert (Js "(await window.csvBlob.text()).includes('REDMOND ID') && (await window.csvBlob.text()).includes('REDMOND\\sc-browserpal')") 'Organizer CSV includes each recorded REDMOND ID'
-    $null = Cdp 'Emulation.setDeviceMetricsOverride' @{ width = 390; height = 844; deviceScaleFactor = 1; mobile = $true }
+    Browser-Assert (Js "(await window.csvBlob.text()).includes('Medal') && (await window.csvBlob.text()).includes('Time taken') && (await window.csvBlob.text()).includes('Gold') && (await window.csvBlob.text()).includes('39s')") 'Leaderboard CSV preserves medal awards and time taken'
+    $null = Cdp 'Emulation.setDeviceMetricsOverride' @{ width = 320; height = 844; deviceScaleFactor = 1; mobile = $true }
     Browser-Assert (Js "document.documentElement.scrollWidth <= innerWidth") 'Mobile leaderboard has no page overflow'
     Screenshot 'shared-leaderboard-mobile'
+    $null = Js "var s = JSON.parse(localStorage.getItem('test-shared-state')); s.rows = [{rank:1,name:'Gold Pal',score:10,total:10,answered:10,submitted:true,elapsedMs:39000},{rank:2,name:'Silver One',score:10,total:10,answered:10,submitted:true,elapsedMs:51000},{rank:2,name:'Silver Two',score:10,total:10,answered:10,submitted:true,elapsedMs:51000},{rank:3,name:'Bronze Timeout',score:10,total:10,answered:10,submitted:false,elapsedMs:180000}]; localStorage.setItem('test-shared-state', JSON.stringify(s))"
+    Wait-Js "document.querySelectorAll('.medal-silver .winner-people li').length === 2"
+    Browser-Assert (Js "document.querySelector('.winner-card.medal-silver').getAttribute('aria-label') === 'Shared Silver medal' && document.querySelector('.winner-card.medal-bronze').textContent.includes('180s') && document.documentElement.scrollWidth <= innerWidth") 'Exact ties share a medal card and unfinished players retain a full-time medal on mobile'
+    $null = Js "var s = JSON.parse(localStorage.getItem('test-shared-state')); s.rows[2].rank = 3; s.rows[2].elapsedMs = 51001; s.rows[3].rank = 4; localStorage.setItem('test-shared-state', JSON.stringify(s))"
+    Wait-Js "document.querySelector('.winner-card.medal-bronze').textContent.includes('51.001s')"
+    Browser-Assert (Js "!document.querySelector('#winner-podium').textContent.includes('Bronze Timeout') && document.querySelectorAll('#board-rows tr').length === 4") 'Millisecond differences stay visible and fourth place remains in the full leaderboard but not the podium'
+    $null = Js "var s = JSON.parse(localStorage.getItem('test-shared-state')); s.rows = s.rows.slice(0,1); localStorage.setItem('test-shared-state', JSON.stringify(s))"
+    Wait-Js "document.querySelectorAll('.winner-card').length === 1"
+    Browser-Assert (Js "document.querySelectorAll('.winner-card.medal-silver, .winner-card.medal-bronze').length === 0") 'A smaller round never fabricates silver or bronze winners'
+    $null = Js "var s = JSON.parse(localStorage.getItem('test-shared-state')); s.rows = []; localStorage.setItem('test-shared-state', JSON.stringify(s))"
+    Wait-Js "document.querySelector('#board-winners').hidden"
+    Browser-Assert (Js "document.querySelectorAll('.winner-card').length === 0 && document.querySelector('#board-rows').textContent.includes('No participants')") 'An empty round shows no fictional winners'
+    $null = Js "var s = JSON.parse(localStorage.getItem('test-shared-state')); delete s.rows; localStorage.setItem('test-shared-state', JSON.stringify(s))"
+    Wait-Js "document.querySelectorAll('.winner-card').length === 3"
     $null = Js "var s = JSON.parse(localStorage.getItem('test-shared-state')); s.adminValid = false; localStorage.setItem('test-shared-state', JSON.stringify(s))"
     Wait-Js "!document.querySelector('#board-access').hidden && document.querySelectorAll('#board-rows tr').length === 0"
-    Browser-Assert (Js "document.querySelector('#board-published').hidden && document.querySelector('#my-review').hidden") 'Revoked organizer access removes already displayed results and private review'
+    Browser-Assert (Js "document.querySelector('#board-published').hidden && document.querySelector('#my-review').hidden && document.querySelector('#winner-podium').children.length === 0") 'Revoked organizer access removes displayed results, winners and private review'
     $null = Js "document.querySelector('#board-password').value = 'browser-only-fixture'; document.querySelector('#board-login-form').requestSubmit(document.querySelector('#board-login-form button'))"
     Wait-Js "!document.querySelector('#board-published').hidden"
     $null = Js "document.querySelector('#board-logout').click()"
     Wait-Js "!document.querySelector('#board-access').hidden && JSON.parse(localStorage.getItem('test-shared-state')).adminValid === false"
-    Browser-Assert (Js "document.querySelectorAll('#board-rows tr').length === 0 && sessionStorage.getItem('patchparty-organizer') === null") 'Organizer logout clears displayed results, removes the browser token, and revokes the server session'
+    Browser-Assert (Js "document.querySelectorAll('#board-rows tr').length === 0 && document.querySelector('#winner-podium').children.length === 0 && sessionStorage.getItem('patchparty-organizer') === null") 'Organizer logout clears results and winners, removes the browser token, and revokes the server session'
     $null = Cdp 'Page.navigate' @{ url = $base }
     Wait-Js "document.querySelector('#edition')?.textContent.includes('COMPLETE')"
     $null = Js "var s = JSON.parse(localStorage.getItem('test-shared-state')); s.endsAt = new Date(Date.now() + 2500).toISOString(); s.submittedAt = null; localStorage.setItem('test-shared-state', JSON.stringify(s))"

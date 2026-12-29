@@ -22,6 +22,7 @@ const job: Parameters<typeof composeEmail>[0] = {
         total: 10,
         answered: 1,
         submitted: true,
+        elapsedMs: 39452,
       },
       {
         rank: 2,
@@ -31,6 +32,7 @@ const job: Parameters<typeof composeEmail>[0] = {
         total: 10,
         answered: 0,
         submitted: false,
+        elapsedMs: 180000,
       },
     ],
   },
@@ -92,6 +94,57 @@ Deno.test("Results email contains a professional summary and all recorded answer
   assert(
     !mail.htmlContent.includes(job.claimToken),
     "Internal capability leaked",
+  );
+  assert(
+    mail.textContent.includes("Gold |") &&
+      mail.htmlContent.includes("39.452s") &&
+      mail.htmlContent.includes("180s") &&
+      csv.includes('"Medal"') && csv.includes('"Time taken"') &&
+      csv.includes('"Gold"') && csv.includes('"39.452s"') &&
+      mail.textContent.includes("Exact score-and-time ties share a rank"),
+    "Medals, precise times, or score-first ranking rules are missing",
+  );
+});
+
+Deno.test("Email keeps shared medals and uses leaderboard order in its answer CSV", () => {
+  const mail = composeEmail({
+    ...job,
+    board: {
+      ...job.board,
+      rows: job.board.rows.map((row) => ({
+        ...row,
+        rank: 1,
+        elapsedMs: 39000,
+      })),
+    },
+    players: [...job.players].reverse(),
+  }, options.senderEmail);
+  const csv = new TextDecoder().decode(
+    Uint8Array.from(atob(mail.attachment[0].content), (c) => c.charCodeAt(0)),
+  );
+  assert(
+    mail.textContent.match(/Gold \|/g)?.length === 2 &&
+      csv.indexOf("<b>Test Pal</b>") < csv.indexOf("=Spreadsheet"),
+    "Exact ties must retain shared medals and server leaderboard order",
+  );
+});
+
+Deno.test("Legacy email payloads report missing timing honestly and retain seconds when available", () => {
+  const mail = composeEmail({
+    ...job,
+    board: {
+      ...job.board,
+      rows: job.board.rows.map((row, i) => ({
+        ...row,
+        elapsedMs: undefined,
+        ...(i === 0 ? { seconds: 39 } : {}),
+      })),
+    },
+  }, options.senderEmail);
+  assert(
+    mail.htmlContent.includes("39s") &&
+      mail.htmlContent.includes("Not recorded"),
+    "Legacy timing must not invent a zero-second finish",
   );
 });
 

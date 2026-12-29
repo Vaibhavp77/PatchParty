@@ -140,9 +140,37 @@ try {
     $mine = Json "select public.quiz_my_result('$token');"
     Db-Assert ($mine.questions.Count -eq 10 -and $mine.answers.q01 -eq $source[0].answer) 'A participant can review their own answers after the deadline'
     Must-Fail 'select public.quiz_my_result(gen_random_uuid());' 'not found' 'An unknown participant token cannot retrieve a review'
+    $null = Sql "update quiz_private.players p set
+      answers = (select answers from quiz_private.players where member_token = '$token'),
+      submitted_at = case p.name
+        when 'Test Pal 01' then r.starts_at + interval '39 seconds'
+        when 'Test Pal 03' then r.starts_at + interval '51 seconds'
+        when 'Test Pal 04' then r.starts_at + interval '51 seconds'
+        else null end
+      from quiz_private.rounds r where p.round_id = r.id and r.id = '$round'
+        and p.name in ('Test Pal 01', 'Test Pal 03', 'Test Pal 04', 'Test Pal 06');
+      update quiz_private.players p set
+        answers = (select answers - 'q01' from quiz_private.players where member_token = '$token'),
+        submitted_at = r.starts_at + interval '10 seconds'
+      from quiz_private.rounds r where p.round_id = r.id and r.id = '$round' and p.name = 'Test Pal 05';" postgres
+    $ranked = Json "select public.quiz_leaderboard('$round', '$admin');"
+    Db-Assert ($ranked.rows[0].name -eq 'Test Pal 01' -and $ranked.rows[0].rank -eq 1 -and $ranked.rows[0].elapsedMs -eq 39000 -and
+      $ranked.rows[1].name -eq 'Test Pal 03' -and $ranked.rows[1].rank -eq 2 -and $ranked.rows[1].elapsedMs -eq 51000) 'Equal 10/10 scores rank 39-second submissions ahead of 51-second submissions using server timestamps'
+    Db-Assert ($ranked.rows[1].rank -eq $ranked.rows[2].rank -and $ranked.rows[2].name -eq 'Test Pal 04') 'Exact score-and-time ties share a rank and medal'
+    $timedOutWinner = $ranked.rows | Where-Object name -eq 'Test Pal 06'
+    $fasterLowerScore = $ranked.rows | Where-Object name -eq 'Test Pal 05'
+    Db-Assert ($timedOutWinner.score -eq 10 -and $timedOutWinner.rank -eq 3 -and $timedOutWinner.elapsedMs -eq 180000 -and
+      -not $timedOutWinner.submitted -and $fasterLowerScore.score -eq 9 -and $fasterLowerScore.rank -eq 4) 'Score outranks speed and unfinished players remain medal-eligible at the full 180 seconds'
+    $null = Sql "update quiz_private.players p set submitted_at = r.starts_at + interval '51.001 seconds'
+      from quiz_private.rounds r where p.round_id = r.id and r.id = '$round' and p.name = 'Test Pal 04';" postgres
+    $precise = Json "select public.quiz_leaderboard('$round', '$admin');"
+    Db-Assert ($precise.rows[2].elapsedMs -eq 51001 -and $precise.rows[2].rank -eq 3 -and $precise.rows[1].rank -eq 2) 'Millisecond differences break time ties instead of rounding distinct finishes into one medal'
+    $null = Sql "update quiz_private.players p set submitted_at = r.starts_at + interval '51 seconds'
+      from quiz_private.rounds r where p.round_id = r.id and r.id = '$round' and p.name = 'Test Pal 04';" postgres
     $emailJob = Json 'select public.quiz_email_claim();' service_role
     Db-Assert ($emailJob.roundId -eq $round -and $emailJob.recipient -eq 'manager@example.com' -and
         $emailJob.board.rows.Count -eq 27 -and $emailJob.questions.Count -eq 10 -and $emailJob.players.Count -eq 27) 'Deadline automatically queues a complete manager report, including unfinished participants and all recorded answers'
+    Db-Assert ($emailJob.board.rows[0].elapsedMs -eq 39000 -and $emailJob.board.rows[1].rank -eq 2 -and $emailJob.board.rows[2].rank -eq 2) 'Automatic email uses the same server-ranked times and shared medals as the organizer leaderboard'
     Db-Assert ($null -eq (Json 'select public.quiz_email_claim();' service_role)) 'Concurrent scheduler calls cannot claim the same delivery'
     Must-Fail "select public.quiz_email_complete('$round', '$($emailJob.claimToken)', 'sent', 'fake-message');" 'permission denied' 'Participants cannot forge an email-sent status'
     $null = Sql "select public.quiz_email_complete('$round', gen_random_uuid(), 'sent', 'fake-message');" service_role

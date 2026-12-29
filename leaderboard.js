@@ -11,6 +11,41 @@
   let reviewLoaded = false;
   let celebrated = false;
   let organizerToken = api.adminToken();
+  let renderedResults = "";
+  const medals = ["", "Gold", "Silver", "Bronze"];
+  const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
+
+  function duration(row) {
+    const ms = Number.isFinite(row.elapsedMs) ? row.elapsedMs : Number.isFinite(row.seconds) ? row.seconds * 1000 : null;
+    return ms === null ? "Not recorded" : `${(ms / 1000).toFixed(3).replace(/\.?0+$/, "")}s`;
+  }
+  function medalArt(rank) {
+    return `<svg class="medal-emblem" viewBox="0 0 140 160" aria-hidden="true" focusable="false"><path class="medal-ribbon" d="M37 9h27l12 52-24 10ZM76 9h27L89 71l-25-10Z"/><circle class="medal-edge" cx="70" cy="94" r="51"/><circle class="medal-face" cx="70" cy="94" r="42"/><path class="medal-star" d="m70 59 9 19 21 3-15 15 3 21-18-10-18 10 3-21-15-15 21-3Z"/><text x="70" y="103" text-anchor="middle">${rank}</text></svg>`;
+  }
+  function renderResults() {
+    const signature = JSON.stringify({ roundId: board.roundId, rows: board.rows });
+    if (signature === renderedResults) return;
+    renderedResults = signature;
+    const winners = [1, 2, 3].map((rank) => {
+      const people = board.rows.filter((row) => row.rank === rank);
+      if (!people.length) return "";
+      const medal = medals[rank];
+      return `<article class="winner-card medal-${medal.toLowerCase()}" aria-label="${people.length > 1 ? "Shared " : ""}${medal} medal">${medalArt(rank)}<span class="medal-label">${people.length > 1 ? "Shared " : ""}${medal}</span><ul class="winner-people">${people.map((row) => `<li><strong>${escape(row.name)}</strong><span>${row.score}/${row.total} <b aria-hidden="true">&middot;</b> ${duration(row)}</span></li>`).join("")}</ul><p class="winner-cheer">${["", "Main character energy.", "Quick clicks. Big respect.", "Podium secured. Chai earned."][rank]}</p></article>`;
+    }).join("");
+    $("#winner-podium").innerHTML = winners;
+    $("#board-winners").hidden = !winners;
+    $("#board-rows").innerHTML = board.rows.length ? board.rows.map((row) => `<tr><td><span class="rank-badge ${medals[row.rank] ? `medal-${medals[row.rank].toLowerCase()}` : ""}"${medals[row.rank] ? ` aria-label="${medals[row.rank]} medal, rank ${row.rank}"` : ""}>${row.rank}</span></td><th scope="row">${escape(row.name)}</th><td>${escape(row.redmondId || "Not recorded")}</td><td class="score-cell">${row.score} / ${row.total}</td><td class="time-cell">${duration(row)}</td><td>${row.answered} / 10</td><td><span class="finish-badge">${row.submitted ? "Submitted" : "Time expired"}</span></td></tr>`).join("") : `<tr><td colspan="7">No participants registered for this round.</td></tr>`;
+  }
+  function syncMotionPreference() {
+    $("#medal-motion").hidden = motionPreference.matches;
+  }
+  syncMotionPreference();
+  motionPreference.addEventListener("change", syncMotionPreference);
+  $("#medal-motion").addEventListener("click", () => {
+    const paused = $("#board-winners").classList.toggle("medals-still");
+    $("#medal-motion").setAttribute("aria-pressed", String(paused));
+    $("#medal-motion").textContent = paused ? "Resume medal glow" : "Pause medal glow";
+  });
 
   function lock(message = "") {
     board = null;
@@ -20,6 +55,9 @@
     $("#board-published").hidden = true;
     $("#board-logout").hidden = true;
     $("#board-rows").replaceChildren();
+    $("#winner-podium").replaceChildren();
+    $("#board-winners").hidden = true;
+    renderedResults = "";
     $("#board-summary").textContent = "";
     $("#my-review").hidden = true;
     $("#my-review-items").replaceChildren();
@@ -41,8 +79,8 @@
     $("#board-waiting").hidden = true;
     $("#board-published").hidden = false;
     $("#board-summary").textContent = `${board.rows.length} participants · 10 questions · 3 minutes · results published after ${new Date(board.endsAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
-    $("#board-rows").innerHTML = board.rows.length ? board.rows.map((row) => `<tr><td><span class="rank-badge ${row.rank === 1 ? "first" : ""}">${row.rank}</span></td><th scope="row">${escape(row.name)}</th><td>${escape(row.redmondId || "Not recorded")}</td><td class="score-cell">${row.score} / ${row.total}</td><td>${row.answered} / 10</td><td><span class="finish-badge">${row.submitted ? "Submitted" : "Time expired"}</span></td></tr>`).join("") : `<tr><td colspan="6">No participants registered for this round.</td></tr>`;
-    $("#board-status").textContent = "Scores are calculated on the server from answers saved before the deadline. Equal scores share a rank.";
+    renderResults();
+    $("#board-status").textContent = "Server-verified scores, then fastest server-measured time from the shared start. Exact score-and-time ties share a rank and medal.";
     if (!celebrated && board.rows.length) {
       celebrated = true;
       window.PatchPartyCelebrate?.();
@@ -89,7 +127,7 @@
       if (/^\s*[=+\-@]/.test(text)) text = "'" + text;
       return `"${text.replaceAll('"', '""')}"`;
     };
-    const rows = [["Rank", "Display name", "REDMOND ID", "Score", "Total", "Answered", "Status"], ...board.rows.map((row) => [row.rank, row.name, row.redmondId || "Not recorded", row.score, row.total, row.answered, row.submitted ? "Submitted" : "Time expired"])];
+    const rows = [["Rank", "Medal", "Display name", "REDMOND ID", "Score", "Total", "Time taken", "Answered", "Status"], ...board.rows.map((row) => [row.rank, medals[row.rank] || "", row.name, row.redmondId || "Not recorded", row.score, row.total, duration(row), row.answered, row.submitted ? "Submitted" : "Time expired"])];
     const url = URL.createObjectURL(new Blob(["\ufeff" + rows.map((row) => row.map(cell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;

@@ -326,7 +326,8 @@ begin
   end if;
   select coalesce(jsonb_agg(to_jsonb(ranked) order by ranked.rank, ranked.name), '[]'::jsonb) into v_rows
   from (
-    select dense_rank() over (order by scored.score desc) as rank, scored.*
+    select dense_rank() over (order by scored.score desc, scored."elapsedMs") as rank,
+      scored.*, ceil(scored."elapsedMs" / 1000.0)::integer as seconds
     from (
       select p.name, p.redmond_id as "redmondId",
         (select count(*) from jsonb_array_elements(v_round.questions) q
@@ -334,8 +335,8 @@ begin
         10 as total,
         (select count(*) from jsonb_object_keys(p.answers))::integer as answered,
         p.submitted_at is not null as submitted,
-        least(180, greatest(0, ceil(extract(epoch from
-          (coalesce(p.submitted_at, v_round.ends_at) - v_round.starts_at)))))::integer as seconds
+        least(180000, greatest(0, round(extract(epoch from
+          (coalesce(p.submitted_at, v_round.ends_at) - v_round.starts_at)) * 1000)))::integer as "elapsedMs"
       from quiz_private.players p where p.round_id = v_round.id
     ) scored
   ) ranked;

@@ -5,7 +5,8 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://*.supabase.co; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'self'">
   <title>The Friday leaderboard — Patch Party</title>
   <link rel="icon" href="./wwwroot/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="./styles.css?v=organizer-results-1">
-  <script src="./supabase-config.js" defer></script><script src="./shared-api.js" defer></script><script src="./celebration.js" defer></script><script src="./leaderboard.js?v=organizer-results-1" defer></script>
+  <link rel="stylesheet" href="./leaderboard-medals.css?v=medals-1">
+  <script src="./supabase-config.js" defer></script><script src="./shared-api.js" defer></script><script src="./celebration.js" defer></script><script src="./leaderboard.js?v=medals-1" defer></script>
 </head>
 <body>
   <div class="page-noise" aria-hidden="true"></div>
@@ -14,7 +15,17 @@
     <section class="board-heading"><span class="eyebrow">ONE TEAM. ONE CLOCK. ONE BIG FINISH.</span><h1>The Friday <span>brag board.</span></h1><p>Team results and REDMOND IDs are for the organizer only.</p><button id="board-logout" class="button button-outline" hidden>Sign out of organizer access</button></section>
     <section id="board-access" class="board-access"><h2>Organizer sign-in required</h2><p>Use the same password as Organizer controls to view team results.</p><form id="board-login-form"><label for="board-password">Organizer password</label><input id="board-password" type="password" autocomplete="current-password" required><button class="button button-purple full-width" type="submit">Unlock team results →</button></form><p id="board-login-error" class="form-error" role="alert"></p></section>
     <section id="board-waiting" class="board-waiting" aria-live="polite" hidden><span class="board-hourglass" aria-hidden="true">◷</span><h2 id="waiting-title">Loading results…</h2><strong id="board-countdown">—</strong><p id="waiting-message">Scores stay hidden until the shared three-minute round ends.</p><a class="button button-purple" href="./">Back to the quiz →</a></section>
-    <section id="board-published" hidden><div class="board-banner"><div><span class="eyebrow">ROUND COMPLETE. TEAM ENERGY: 100%.</span><h2>Give your crew a little credit.</h2><p id="board-summary"></p></div><span class="board-confetti" aria-hidden="true">✦</span></div><div class="board-toolbar"><p>Equal scores share a rank. Unanswered questions score zero.</p><button class="button button-outline" id="download-board">↓ Download leaderboard</button></div><div class="board-table-wrap"><table class="board-table"><caption class="sr-only">Organizer-only round results</caption><thead><tr><th scope="col">Rank</th><th scope="col">Teammate</th><th scope="col">REDMOND ID</th><th scope="col">Score</th><th scope="col">Answered</th><th scope="col">Status</th></tr></thead><tbody id="board-rows"></tbody></table></div><section id="my-review" class="my-review" hidden><h2>A few things to take into Monday</h2><p>Only this browser's saved participant can load their answer review.</p><div id="my-review-items"></div></section></section>
+    <section id="board-published" hidden>
+      <div class="board-banner"><div><span class="eyebrow">ROUND COMPLETE. TEAM ENERGY: 100%.</span><h2>Big scores. Quick clicks. Proper legends.</h2><p id="board-summary"></p></div><span class="board-confetti" aria-hidden="true">✦</span></div>
+      <section id="board-winners" class="winner-zone" aria-labelledby="winner-title" hidden>
+        <div class="winner-heading"><span class="eyebrow">THE PATCH PARTY PODIUM</span><h2 id="winner-title">Make some noise for the winners.</h2><p>Highest score wins. Same score? The faster finish takes it.</p></div>
+        <div id="winner-podium" class="winner-podium"></div>
+        <button id="medal-motion" class="button button-outline button-small" type="button" aria-pressed="false">Pause medal glow</button>
+      </section>
+      <div class="board-toolbar"><p>Score first, then fastest time from the shared start.<br>Exact score-and-time ties share a rank and medal. Timeouts use 180s; unanswered questions score zero.</p><button class="button button-outline" id="download-board">↓ Download leaderboard</button></div>
+      <div class="board-table-wrap"><table class="board-table"><caption class="sr-only">Organizer-only results ranked by score, then fastest submission</caption><thead><tr><th scope="col">Rank</th><th scope="col">Teammate</th><th scope="col">REDMOND ID</th><th scope="col">Score</th><th scope="col">Time taken</th><th scope="col">Answered</th><th scope="col">Status</th></tr></thead><tbody id="board-rows"></tbody></table></div>
+      <section id="my-review" class="my-review" hidden><h2>A few things to take into Monday</h2><p>Only this browser's saved participant can load their answer review.</p><div id="my-review-items"></div></section>
+    </section>
     <p class="static-notice" id="board-status" role="status">Organizer authentication is required. Participant tokens and individual answer records are not listed.</p>
   </main>
   <footer class="wrap site-footer"><span>For the humans behind the deployments.</span><span>Same team. More Friday. ✦</span></footer>

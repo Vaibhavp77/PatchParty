@@ -13,6 +13,8 @@ type Row = {
   total: number;
   answered: number;
   submitted: boolean;
+  elapsedMs?: number;
+  seconds?: number;
 };
 type Job = {
   roundId: string;
@@ -48,6 +50,19 @@ const csvCell = (value: unknown) => {
   if (/^\s*[=+\-@]/.test(text)) text = "'" + text;
   return `"${text.replaceAll('"', '""')}"`;
 };
+const medal = (row: Row) => ["", "Gold", "Silver", "Bronze"][row.rank] || "";
+const duration = (row: Row) => {
+  const ms = Number.isFinite(row.elapsedMs)
+    ? row.elapsedMs!
+    : Number.isFinite(row.seconds)
+    ? row.seconds! * 1000
+    : null;
+  return ms === null
+    ? "Not recorded"
+    : `${(ms / 1000).toFixed(3).replace(/\.?0+$/, "")}s`;
+};
+const rankingRule =
+  "Ranked by highest score, then fastest time from the shared server start. Exact score-and-time ties share a rank and medal. Timeouts use the full 180 seconds.";
 
 export function composeEmail(job: Job, senderEmail: string) {
   if (!job.board.published) throw new Error("Results are not ready.");
@@ -66,25 +81,29 @@ export function composeEmail(job: Job, senderEmail: string) {
   const summary =
     `${rows.length} participants | ${completed} final submissions | Average score: ${average}/10`;
   const textRows = rows.map((r) =>
-    `${r.rank}. ${r.name} (${
+    `${r.rank}. ${medal(r) ? medal(r) + " | " : ""}${r.name} (${
       r.redmondId || "ID not recorded"
-    }) - ${r.score}/${r.total}; ${r.answered}/10 answered; ${
+    }) - ${r.score}/${r.total}; ${duration(r)}; ${r.answered}/10 answered; ${
       r.submitted ? "Submitted" : "Time expired"
     }`
   );
   const tableRows = rows.map((r) =>
-    `<tr><td>${escape(r.rank)}</td><td>${escape(r.name)}</td><td>${
-      escape(r.redmondId || "Not recorded")
-    }</td><td>${escape(r.score)}/${escape(r.total)}</td><td>${
+    `<tr><td>${escape(r.rank)}</td><td>${medal(r)}</td><td>${
+      escape(r.name)
+    }</td><td>${escape(r.redmondId || "Not recorded")}</td><td>${
+      escape(r.score)
+    }/${escape(r.total)}</td><td>${duration(r)}</td><td>${
       escape(r.answered)
     }/10</td><td>${r.submitted ? "Submitted" : "Time expired"}</td></tr>`
   ).join("");
   const csvRows: unknown[][] = [[
     "Rank",
+    "Medal",
     "Display name",
     "REDMOND ID",
     "Score",
     "Total",
+    "Time taken",
     "Question",
     "Question ID",
     "Topic",
@@ -93,17 +112,19 @@ export function composeEmail(job: Job, senderEmail: string) {
     "Correct answer",
     "Result",
   ]];
-  for (const player of job.players) {
-    const row = rows.find((r) => r.name === player.name);
-    if (!row) continue;
+  for (const row of rows) {
+    const player = job.players.find((p) => p.name === row.name);
+    if (!player) continue;
     job.questions.forEach((q, index) => {
       const choice = player.answers[q.id];
       csvRows.push([
         row.rank,
+        medal(row),
         player.name,
         player.redmondId || "Not recorded",
         row.score,
         row.total,
+        duration(row),
         index + 1,
         q.id,
         q.category,
@@ -131,15 +152,15 @@ export function composeEmail(job: Job, senderEmail: string) {
     textContent:
       `Hello,\n\nPlease find the results of our ConfigMgr/MECM team quiz, completed on ${date} IST.\n\n${summary}\n\n${
         textRows.join("\n") || "No participants registered."
-      }\n\nThe attached CSV includes every recorded answer, correct answer, and individual score. Saved answers from unfinished participants are included; unanswered questions score zero. Equal scores share a rank.\n\nOrganizer-only leaderboard: ${boardUrl}\nThe organizer password is required; participant IDs and results are not public.\n\nThank you,\nPatch Party`,
+      }\n\n${rankingRule}\n\nThe attached CSV includes every recorded answer, correct answer, and individual score. Saved answers from unfinished participants are included; unanswered questions score zero.\n\nOrganizer-only leaderboard: ${boardUrl}\nThe organizer password is required; participant IDs and results are not public.\n\nThank you,\nPatch Party`,
     htmlContent:
       `<!doctype html><html><body style="margin:0;background:#f5f3fb;font-family:Arial,sans-serif;color:#25223c"><div style="max-width:900px;margin:24px auto;background:white;padding:28px;border-radius:16px"><h1 style="color:#7356ed">Patch Party: Team Quiz Results</h1><p>Hello,</p><p>Please find the results of our <strong>ConfigMgr/MECM team quiz</strong>, completed on ${
         escape(date)
       } IST.</p><p style="padding:16px;background:#f1ecff;border-radius:10px"><strong>${
         escape(summary)
-      }</strong></p><div style="overflow-x:auto"><table cellpadding="10" cellspacing="0" border="1" style="border-collapse:collapse;border-color:#e7e0f7;width:100%;text-align:left;font-size:13px"><thead style="background:#f1ecff"><tr><th>Rank</th><th>Teammate</th><th>REDMOND ID</th><th>Score</th><th>Answered</th><th>Status</th></tr></thead><tbody>${
-        tableRows || '<tr><td colspan="6">No participants registered.</td></tr>'
-      }</tbody></table></div><p>The <strong>attached CSV</strong> includes every recorded answer, the correct answers, and individual scores. Saved answers from unfinished participants are included. Unanswered questions score zero; equal scores share a rank.</p><p><a href="${
+      }</strong></p><p>${rankingRule}</p><div style="overflow-x:auto"><table cellpadding="10" cellspacing="0" border="1" style="border-collapse:collapse;border-color:#e7e0f7;width:100%;text-align:left;font-size:13px"><thead style="background:#f1ecff"><tr><th>Rank</th><th>Medal</th><th>Teammate</th><th>REDMOND ID</th><th>Score</th><th>Time taken</th><th>Answered</th><th>Status</th></tr></thead><tbody>${
+        tableRows || '<tr><td colspan="8">No participants registered.</td></tr>'
+      }</tbody></table></div><p>The <strong>attached CSV</strong> includes every recorded answer, the correct answers, and individual scores. Saved answers from unfinished participants are included. Unanswered questions score zero.</p><p><a href="${
         escape(boardUrl)
       }" style="color:#7356ed">Open organizer-only leaderboard</a></p><p style="font-size:12px;color:#676378">The organizer password is required. Participant IDs and results are not public.</p><p>Thank you,<br><strong>Patch Party</strong></p></div></body></html>`,
     attachment: [{

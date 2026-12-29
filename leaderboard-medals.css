@@ -1,0 +1,56 @@
+.winner-zone { padding: 38px 0 22px; text-align: center; }
+.winner-heading .eyebrow { color: #947338; }
+.winner-heading h2 { margin: 12px 0 9px; font-size: clamp(24px, 3vw, 34px); letter-spacing: -1px; }
+.winner-heading p { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.8; }
+.winner-podium { display: flex; align-items: flex-start; justify-content: center; gap: 20px; margin: 40px auto 22px; max-width: 930px; }
+.winner-card { flex: 1; min-width: 0; max-width: 300px; padding: 22px 18px 18px; border: 2px solid var(--medal-edge); border-radius: 24px; background: linear-gradient(160deg, #fff 20%, var(--medal-paper)); box-shadow: 0 10px 24px var(--medal-haze); position: relative; }
+.medal-gold { --medal-color: #eab534; --medal-edge: #c28b22; --medal-paper: #fff1bd; --medal-haze: #e9b43538; --medal-glow: #efbd4d88; --medal-text: #866019; --medal-face: #ffe294; }
+.medal-silver { --medal-color: #b4c6df; --medal-edge: #8497b2; --medal-paper: #e9f0fb; --medal-haze: #90a9cc30; --medal-glow: #b2c8e7aa; --medal-text: #536a8b; --medal-face: #f0f5ff; }
+.medal-bronze { --medal-color: #d99766; --medal-edge: #b47143; --medal-paper: #ffeadb; --medal-haze: #ce895a30; --medal-glow: #e6a57388; --medal-text: #905731; --medal-face: #ffd8b9; }
+.winner-card.medal-gold { order: 2; margin-top: -14px; padding-top: 30px; }
+.winner-card.medal-silver { order: 1; margin-top: 15px; }
+.winner-card.medal-bronze { order: 3; margin-top: 28px; }
+.medal-emblem { display: block; width: 112px; max-width: 100%; height: auto; margin: -5px auto 10px; overflow: visible; filter: drop-shadow(0 0 8px var(--medal-glow)); animation: medal-glow 3.8s ease-in-out infinite; }
+.medal-silver .medal-emblem { animation-delay: -.8s; }
+.medal-bronze .medal-emblem { animation-delay: -1.6s; }
+.medal-ribbon { fill: #8d5bdb; stroke: #7043b9; stroke-width: 2; }
+.medal-edge { fill: var(--medal-color); stroke: var(--medal-edge); stroke-width: 3; }
+.medal-face { fill: var(--medal-face); stroke: var(--medal-edge); stroke-width: 1.5; stroke-dasharray: 2 4; }
+.medal-star { fill: var(--medal-color); }
+.medal-emblem text { fill: var(--medal-text); font: 900 28px "Segoe UI", Arial, sans-serif; }
+.medal-label { display: inline-block; font-size: 10px; letter-spacing: 2px; text-transform: uppercase; font-weight: 850; padding: 6px 12px; border-radius: 20px; background: var(--medal-paper); color: var(--medal-text); border: 1px solid var(--medal-edge); }
+.winner-people { list-style: none; padding: 0; margin: 14px 0 0; }
+.winner-people li + li { border-top: 1px solid var(--medal-haze); padding-top: 11px; margin-top: 11px; }
+.winner-people strong { display: block; font-size: 17px; line-height: 1.5; overflow-wrap: anywhere; }
+.winner-people span { display: block; margin-top: 6px; font-size: 14px; font-weight: 750; color: var(--medal-text); font-variant-numeric: tabular-nums; }
+.winner-people b { margin: 0 5px; font-weight: 400; }
+.winner-cheer { margin: 14px 0 0; font-size: 10px; line-height: 1.7; color: #897b8e; }
+.board-table .rank-badge[class*="medal-"] { background: var(--medal-paper); color: var(--medal-text); border: 1px solid var(--medal-edge); box-shadow: 0 0 9px var(--medal-haze); }
+.board-table .time-cell { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; color: #76608d; }
+.medals-still .medal-emblem { animation: none; }
+@keyframes medal-glow { 0%, 100% { filter: drop-shadow(0 0 6px var(--medal-glow)); } 50% { filter: drop-shadow(0 0 17px var(--medal-glow)); } }
+@media (max-width: 760px) {
+  .winner-zone { padding-top: 29px; }
+  .winner-heading p { font-size: 11px; padding: 0 8px; }
+  .winner-podium { gap: 10px; margin-top: 31px; }
+  .winner-card { padding: 17px 9px 14px; border-radius: 18px; }
+  .winner-card.medal-gold { padding-top: 24px; }
+  .medal-emblem { width: 84px; }
+  .medal-label { font-size: 8px; letter-spacing: 1px; padding: 5px 8px; }
+  .winner-people strong { font-size: 13px; }
+  .winner-people span { font-size: 11px; }
+  .winner-people b { margin: 0 2px; }
+  .winner-cheer { font-size: 8px; }
+}
+@media (max-width: 480px) {
+  .winner-podium { flex-direction: column; align-items: stretch; gap: 15px; margin-top: 25px; }
+  .winner-card { max-width: none; padding: 18px 16px; }
+  .winner-card.medal-gold, .winner-card.medal-silver, .winner-card.medal-bronze { margin-top: 0; padding-top: 18px; }
+  .winner-card.medal-gold { order: 1; }
+  .winner-card.medal-silver { order: 2; }
+  .medal-emblem { width: 88px; }
+  .winner-people strong { font-size: 17px; }
+  .winner-people span { font-size: 14px; }
+  .winner-cheer { font-size: 10px; }
+}
+@media (prefers-reduced-motion: reduce) { .medal-emblem { animation: none; } }
