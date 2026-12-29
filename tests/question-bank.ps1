@@ -5,8 +5,8 @@ $areas = @(
     'Software Update Management', 'OSD', 'Application Management', 'Core Infrastructure',
     'Endpoint Protection', 'Device Compliance', 'MECM Console', 'Client and Content Management'
 )
-if ($questions.Count -lt 300 -or $questions.Count -gt 400) {
-    throw "Expected 300-400 questions; found $($questions.Count)."
+if ($questions.Count -lt 480) {
+    throw "Expected at least 480 questions across the expanded topics; found $($questions.Count)."
 }
 if (@($questions.id | Sort-Object -Unique).Count -ne $questions.Count) {
     throw 'Question IDs must be unique.'
@@ -31,6 +31,12 @@ foreach ($question in $questions) {
 foreach ($area in $areas) {
     $count = @($questions | Where-Object { $_.category -eq $area }).Count
     if ($count -lt 35) { throw "Expected at least 35 questions covering $area; found $count." }
+    Write-Host "BANK PASS: $area has $count questions"
+}
+foreach ($area in @('BitLocker Management', 'ClientFX', 'Task Sequences', 'Microsoft 365 Apps', 'Third-party Applications', 'Co-management', 'Reporting and Monitoring')) {
+    $minimum = if ($area -in @('Co-management', 'Reporting and Monitoring')) { 10 } else { 20 }
+    $count = @($questions | Where-Object category -eq $area).Count
+    if ($count -lt $minimum) { throw "Expected at least $minimum questions covering $area; found $count." }
     Write-Host "BANK PASS: $area has $count questions"
 }
 Write-Host "BANK PASS: $($questions.Count) unique, concise questions with four distinct choices and valid answer keys"

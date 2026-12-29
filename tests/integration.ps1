@@ -252,7 +252,7 @@ try {
             $cycleRound = Api '/api/admin/refresh' @{ roundId = $cycleRound.id }
         }
     }
-    Assert ($seen.Count -eq $script:bank.Count -and $noEarlyRepeats) 'All 360 questions appear over 36 rounds without an early repeat'
+    Assert ($seen.Count -eq $script:bank.Count -and $noEarlyRepeats) "All $($script:bank.Count) questions appear over $cycleCount rounds without an early repeat"
     Assert $allScoresCorrect 'Every expanded-bank question is scored correctly across rotated option positions'
     $recycled = Api '/api/admin/refresh' @{ roundId = $cycleRound.id }
     Assert (@($recycled.questions.id | Where-Object { $_ -in $cycleRound.questions.id }).Count -eq 0) 'Bank recycling still replaces every question from the preceding round'

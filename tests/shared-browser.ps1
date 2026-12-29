@@ -10,7 +10,7 @@ if ($Serve) {
             $context = $server.GetContext()
             $relative = $context.Request.Url.AbsolutePath -replace '^/PatchParty/', ''
             if ($relative -eq '') { $relative = 'index.html' }
-            $allowed = @('index.html', 'leaderboard.html', 'styles.css', 'shared-api.js', 'shared-quiz.js', 'leaderboard.js', 'celebration.js', 'supabase-config.js', 'questions.json', 'wwwroot/styles.css', 'wwwroot/favicon.svg')
+            $allowed = @('index.html', 'leaderboard.html', 'finish.html', 'styles.css', 'shared-api.js', 'shared-quiz.js', 'leaderboard.js', 'finish.js', 'celebration.js', 'supabase-config.js', 'questions.json', 'wwwroot/styles.css', 'wwwroot/favicon.svg', 'assets/thank-you/team-thanks.jpg')
             if ($context.Request.Url.AbsolutePath.StartsWith('/PatchParty/') -and $relative -in $allowed) {
                 $file = Join-Path $root ($relative.Replace('/', '\'))
                 $context.Response.ContentType = switch ([IO.Path]::GetExtension($file)) {
@@ -19,6 +19,7 @@ if ($Serve) {
                     '.js' { 'text/javascript' }
                     '.json' { 'application/json' }
                     '.svg' { 'image/svg+xml' }
+                    '.jpg' { 'image/jpeg' }
                 }
                 $bytes = [IO.File]::ReadAllBytes($file)
                 $context.Response.ContentLength64 = $bytes.Length
@@ -60,6 +61,7 @@ try {
     Wait-Js "document.querySelector('#practice-open')?.disabled === false"
     Browser-Assert (Js "document.querySelector('#site-status').textContent.includes('no shared results are being collected yet')") 'Missing Supabase connection is clearly disclosed'
     Browser-Assert (Js "document.documentElement.scrollWidth <= innerWidth") 'Desktop landing fits a project-hosted subpath'
+    Browser-Assert (Js "document.querySelector('#bank-count').textContent === '480' && document.querySelectorAll('.topic-tags > span').length === 15") 'Expanded bank and all 15 topic areas are visible'
     Browser-Assert (Js "document.querySelectorAll('[class*=meme], .puzzle-art').length === 0 && !performance.getEntriesByType('resource').some(resource => resource.name.includes('/memes/'))") 'Playful overview stays free of memes and external images'
     Screenshot 'friday-energy-desktop'
     $null = Js "document.querySelector('#practice-open').click()"
@@ -111,11 +113,22 @@ try {
         }
         $null = Js "document.querySelector('#quiz-next').click()"
     }
-    Wait-Js "location.pathname.endsWith('leaderboard.html') && document.querySelector('#waiting-message')?.textContent.includes('participants in this round')"
-    Browser-Assert (Js "document.querySelector('#board-published').hidden && document.querySelectorAll('#board-rows tr').length === 0") 'Early finish redirects to a locked, separate leaderboard'
-    Browser-Assert (Js "document.querySelector('.celebration-burst') === null") 'Leaderboard does not celebrate or disclose results before the deadline'
+    Wait-Js "location.pathname.endsWith('finish.html') && document.querySelector('#finish-countdown')?.textContent.includes(':')"
+    Browser-Assert (Js "!document.querySelector('#finish-waiting').hidden && document.querySelector('#finish-thanks').hidden && document.querySelector('#thank-you-image').getAttribute('src') === null && document.querySelectorAll('#board-rows, #answer-options').length === 0") 'Early submission shows only the countdown, with no scores, review, or thank-you image'
+    Browser-Assert (Js "document.querySelector('.celebration-burst') === null") 'No celebration happens before the shared deadline'
+    $null = Cdp 'Page.reload'
+    Wait-Js "document.querySelector('#finish-countdown')?.textContent.includes(':')"
+    Browser-Assert (Js "document.querySelector('#finish-thanks').hidden") 'Reloading retains the timer-only submission screen'
+    $null = Js "window.realDateNow = Date.now; Date.now = () => window.realDateNow() + 600000"
+    Wait-Js "document.querySelector('#finish-countdown').textContent === '0:00'"
+    Browser-Assert (Js "document.querySelector('#finish-thanks').hidden") 'A fast browser clock cannot bypass the server publication gate'
+    $null = Js "Date.now = window.realDateNow"
     $null = Js "var s = JSON.parse(localStorage.getItem('test-shared-state')); s.endsAt = new Date(Date.now() - 1000).toISOString(); localStorage.setItem('test-shared-state', JSON.stringify(s))"
-    Wait-Js "!document.querySelector('#board-published').hidden"
+    Wait-Js "!document.querySelector('#finish-thanks').hidden && document.querySelector('#thank-you-image').complete && document.querySelector('#thank-you-image').naturalWidth === 270"
+    Browser-Assert (Js "document.querySelector('#finish-waiting').hidden && document.querySelector('#finish-title').textContent.includes('valuable time') && document.querySelectorAll('#board-rows').length === 0") 'Server deadline displays a thank-you and the exact supplied picture, not automatic scores'
+    Screenshot 'team-thank-you'
+    $null = Js "document.querySelector('#finish-leaderboard').click()"
+    Wait-Js "!document.querySelector('#board-published')?.hidden && document.querySelector('#board-rows')?.children.length === 2"
     Browser-Assert (Js "document.querySelectorAll('#board-rows tr').length === 2") 'Shared deadline reveals every returned participant'
     Browser-Assert (Js "document.querySelector('.celebration-burst') !== null") 'Published team results trigger a brief celebration'
     Browser-Assert (Js "document.querySelectorAll('[class*=meme]').length === 0") 'Published leaderboard contains no meme content'
@@ -135,8 +148,12 @@ try {
     $null = Js "document.querySelector('#play-open').click()"
     Wait-Js "document.querySelector('#quiz-dialog').open"
     Browser-Assert (Js "document.querySelector('#quiz-dialog').scrollWidth <= document.querySelector('#quiz-dialog').clientWidth") 'Mobile shared quiz fits its dialog'
-    Wait-Js "location.pathname.endsWith('leaderboard.html') && !document.querySelector('#board-published')?.hidden"
-    Browser-Assert $true 'An open quiz automatically redirects to the published leaderboard when time expires'
+    Wait-Js "location.pathname.endsWith('finish.html') && document.querySelector('#finish-thanks')?.hidden === false"
+    Browser-Assert (Js "document.documentElement.scrollWidth <= innerWidth") 'An unfinished quiz reaches the same thank-you at expiry and fits on mobile'
+    Screenshot 'team-thank-you-mobile'
+    $null = Cdp 'Page.navigate' @{ url = ($base + 'finish.html') }
+    Wait-Js "document.querySelector('#finish-error')?.textContent.includes('Open this page from your quiz round')"
+    Browser-Assert (Js "document.querySelector('#finish-thanks').hidden && !document.querySelector('#thank-you-image').hasAttribute('src')") 'A missing round never fabricates completion or displays the meme'
     Browser-Assert ($script:browserErrors.Count -eq 0) ('No uncaught JavaScript errors: ' + ($script:browserErrors -join ', '))
     Write-Host "All $script:browserChecks shared-browser checks passed."
 } catch {

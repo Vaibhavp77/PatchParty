@@ -123,6 +123,28 @@ try {
     Db-Assert ($next.id -ne $round -and (Json "select public.quiz_leaderboard('$round');").rows.Count -eq 27) 'A new lobby preserves the previous public leaderboard'
     Install-Schema
     Db-Assert ((Json "select public.quiz_leaderboard('$round');").rows.Count -eq 27) 'Re-running setup preserves existing results'
+    $newQuestions = @($source | Select-Object -Skip 360)
+    $newScoringCorrect = $true
+    for ($offset = 0; $offset -lt $newQuestions.Count; $offset += 10) {
+        $batch = @($newQuestions | Select-Object -Skip $offset -First 10)
+        foreach ($question in $batch) {
+            $shift = [int]$question.id.Substring(1) % 4
+            $originalOptions = @($question.options)
+            $question.options = @(0..3 | ForEach-Object { $originalOptions[($_ - $shift + 4) % 4] })
+            $question.answer = ([int]$question.answer + $shift) % 4
+        }
+        $payload = ConvertTo-Json -InputObject $batch -Depth 10 -Compress
+        $batchRound = (Json "select public.quiz_admin_create_round('$admin', $(Literal $payload)::jsonb);").id
+        $batchToken = (Json "select public.quiz_join_round('$batchRound', 'Expanded topic tester');").memberToken
+        $null = Json "select public.quiz_admin_start_round('$admin', '$batchRound');"
+        foreach ($question in $batch) {
+            $null = Json "select public.quiz_save_answer('$batchToken', '$($question.id)', $($question.answer));"
+        }
+        $null = Sql "with t as materialized (select clock_timestamp() as at) update quiz_private.rounds set starts_at=t.at-interval '181 seconds', ends_at=t.at-interval '1 second' from t where id='$batchRound';" postgres
+        $batchBoard = Json "select public.quiz_leaderboard('$batchRound');"
+        if (-not $batchBoard.published -or $batchBoard.rows[0].score -ne 10) { $newScoringCorrect = $false }
+    }
+    Db-Assert ($newQuestions.Count -eq 120 -and $newScoringCorrect) 'All 120 new-topic questions validate and score correctly on PostgreSQL with rotated choices'
     $null = Sql "select public.quiz_admin_logout('$admin');"
     Must-Fail "select public.quiz_admin_status('$admin');" 'session expired' 'Organizer logout revokes the database session'
     Write-Host "All $script:databaseChecks shared-database checks passed."

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#7356ed">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://*.supabase.co; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'self'">
+  <title>Your Friday finish — Patch Party</title>
+  <link rel="icon" href="./wwwroot/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css?v=team-finish-1">
+  <script src="./supabase-config.js" defer></script>
+  <script src="./shared-api.js" defer></script>
+  <script src="./celebration.js" defer></script>
+  <script src="./finish.js" defer></script>
+</head>
+<body>
+  <main class="finish-main">
+    <section id="finish-waiting" class="finish-waiting" aria-labelledby="finish-waiting-title">
+      <span class="eyebrow">YOUR PICKS ARE IN. TAKE A BREATHER.</span>
+      <h1 id="finish-waiting-title">One clock. The whole crew.</h1>
+      <strong id="finish-countdown" class="finish-countdown" aria-label="Time remaining">—</strong>
+      <p id="finish-note">Waiting for the shared deadline. No scores or spoilers yet.</p>
+      <p id="finish-error" class="form-error" role="status"></p>
+    </section>
+    <section id="finish-thanks" class="finish-thanks" aria-labelledby="finish-title" hidden>
+      <span class="eyebrow">THAT'S A WRAP, TEAM!</span>
+      <h1 id="finish-title" tabindex="-1">Thank you for your<br><span>valuable time!</span></h1>
+      <p>Three minutes. Ten picks. One awesome crew.</p>
+      <figure class="thank-you-picture">
+        <img id="thank-you-image" data-src="./assets/thank-you/team-thanks.jpg" width="270" height="148" alt="Baburao thank-you reaction meme supplied by the organizer">
+      </figure>
+      <p class="finish-punchline" lang="hi-Latn">Quiz ho gaya, bhidu. Ab chai ka change request daalo!</p>
+      <p class="finish-detail">Your saved answers are counted. Team results are ready whenever you want to look.</p>
+      <div class="finish-actions"><a id="finish-leaderboard" class="button button-purple" href="./leaderboard.html">See the team's results →</a><a class="button button-outline" href="./">Back to the party</a></div>
+    </section>
+  </main>
+</body>
+</html>

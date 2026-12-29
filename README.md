@@ -1,6 +1,6 @@
 # Patch Party
 
-A lively ConfigMgr/MECM team quiz: **360 easy questions**, ten per round, one shared three-minute countdown, and a separate team leaderboard. Colorful visuals and brief celebrations keep it light, without memes or external image dependencies. Celebrations respect reduced-motion preferences.
+A lively ConfigMgr/MECM team quiz: **480 easy questions**, ten per round, one shared three-minute countdown, and a separate team leaderboard. Colorful visuals and brief celebrations keep it light. A supplied thank-you meme appears only on the finish page after the shared deadline. Celebrations respect reduced-motion preferences.
 
 The website is static HTML/CSS/JavaScript on **GitHub Pages**. Shared answers and authoritative deadlines use **Supabase Free** PostgreSQL. No Azure subscription, paid workers, Edge Functions, or scheduled jobs are required. Shared play does not work until a Supabase project is connected.
 
@@ -44,8 +44,8 @@ Use an HTTP server such as VS Code Live Server to preview locally. Opening the H
 1. Open **Organizer controls**, sign in, and select **Create a new lobby**. It replaces all ten prior questions for everyone, avoiding previously used IDs until the bank is exhausted.
 2. Share the main page link. Up to 27 people join with unique display names. The page discloses that names and scores will be public.
 3. Once the crew joins, select **Start the 3-minute round**. There is one server deadline; late arrivals receive only the remaining time. A running round cannot be replaced.
-4. Every selected answer saves before navigation is enabled. **Finish my answers** freezes that player's picks and opens the locked leaderboard. Scores do not appear early.
-5. At the deadline, the database stops accepting answers. Open quizzes redirect to `leaderboard.html?round=ROUND-ID`. Waiting leaderboards automatically poll and reveal all registered players together, including unfinished players. Closed tabs contribute their already-saved answers.
+4. Every selected answer saves before navigation is enabled. **Finish my answers** freezes that player's picks and opens `finish.html?round=ROUND-ID`: only a waiting countdown, with no scores, answers, or meme before the deadline. Reloading preserves the round-specific waiting screen.
+5. At the deadline, the database stops accepting answers. Open quizzes also redirect to the finish page. It shows a funny thank-you and the organizer-supplied picture only after the server confirms publication. Participants can optionally open the separate leaderboard. Waiting leaderboards reveal all registered players together, including unfinished players. Closed tabs contribute their already-saved answers.
 6. Everyone can see ranks, scores, number answered, and finish status, and download the leaderboard CSV. Equal scores share a rank; unanswered questions score zero. Each participant can also view their own answer explanations using their browser's saved resume token.
 
 Create a new lobby each Friday; starting a round is deliberately an organizer action, not an unattended weekly timer. Old round-specific leaderboard links remain available after refresh. Nothing automatically emails a manager; the manager uses the same leaderboard or CSV.
@@ -54,7 +54,7 @@ Display names are not verified corporate identities. Participant resume tokens a
 
 ## Question coverage
 
-The original 80 questions are preserved, with another 280 adding 35 each in:
+The original 360 questions are preserved. They include the following eight areas, with 35 questions each added to the original 80:
 
 | Area | Examples |
 |---|---|
@@ -67,7 +67,7 @@ The original 80 questions are preserved, with another 280 adding 35 each in:
 | MECM Console | Workspaces, reports, RBAC, CMPivot, remote support, co-management |
 | Client and Content Management | Client health/settings, inventory, distribution points, logs |
 
-Practice includes all eight areas. Answer choices are rotated consistently before shared rounds are created.
+Another 120 questions add BitLocker Management, ClientFX (client installation, uninstallation, health, policy, and troubleshooting), Task Sequences, Microsoft 365 Apps (Office 365), and Third-party Applications with 20 questions each, plus Co-management and Reporting/Monitoring with 10 each. Practice randomly samples ten distinct topic areas from all 15. Answer choices are rotated consistently before shared rounds are created.
 
 ## Files and verification
 
@@ -75,9 +75,11 @@ Practice includes all eight areas. Answer choices are rotated consistently befor
 |---|---|
 | `index.html`, `shared-quiz.js` | Lobby, organizer controls, shared quiz, practice |
 | `leaderboard.html`, `leaderboard.js` | Locked countdown, public results, private self-review, CSV |
+| `finish.html`, `finish.js` | Timer-only wait followed by a server-confirmed thank-you |
+| `assets/thank-you/team-thanks.jpg` | Exact picture supplied by the organizer |
 | `shared-api.js`, `supabase-config.js` | PostgREST RPC transport and public project settings |
 | `supabase/setup.sql` | Private tables, server deadline, scoring, organizer/player RPCs |
-| `questions.json` | All 360 authored questions |
+| `questions.json` | All 480 authored questions |
 | `styles.css`, `wwwroot/styles.css`, `wwwroot/favicon.svg` | Responsive visual design |
 
 ```powershell

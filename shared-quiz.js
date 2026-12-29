@@ -4,7 +4,7 @@
   const $ = (selector) => document.querySelector(selector);
   const api = window.PatchPartyApi;
   const escape = api.escape;
-  const areas = ["Software Update Management", "OSD", "Application Management", "Core Infrastructure", "Endpoint Protection", "Device Compliance", "MECM Console", "Client and Content Management"];
+  const areas = ["Software Update Management", "OSD", "Application Management", "Core Infrastructure", "Endpoint Protection", "Device Compliance", "MECM Console", "Client and Content Management", "BitLocker Management", "ClientFX", "Task Sequences", "Microsoft 365 Apps", "Third-party Applications", "Co-management", "Reporting and Monitoring"];
   let bank = [];
   let round;
   let player;
@@ -35,10 +35,10 @@
   function boardUrl() {
     return `./leaderboard.html${round ? `?round=${encodeURIComponent(round.id)}` : ""}`;
   }
-  function goToBoard() {
+  function goToFinish() {
     if (redirecting) return;
     redirecting = true;
-    location.assign(boardUrl());
+    location.assign(`./finish.html?round=${encodeURIComponent(round.id)}`);
   }
   function paintHome() {
     $("#joined-count").textContent = round?.joined ?? 0;
@@ -54,7 +54,7 @@
     }
     $("#edition").textContent = round.status === "lobby" ? "LOBBY OPEN" : round.status === "active" ? "ROUND IN PROGRESS" : "ROUND COMPLETE";
     if (round.status === "ended") {
-      button.textContent = "See everyone's results →";
+      button.textContent = player ? "Your Friday finish →" : "See everyone's results →";
       button.disabled = false;
       $("#round-note").textContent = "That's a wrap! Your team's results are waiting on the leaderboard.";
     } else if (player && round.status === "lobby") {
@@ -96,7 +96,7 @@
       if (player && round?.status === "active" && !player.submittedAt && previous?.status === "lobby" && !quiz?.practice) {
         openQuiz(round.questions, false);
       }
-      if (round?.status === "ended" && quiz && !quiz.practice) goToBoard();
+      if (round?.status === "ended" && quiz && !quiz.practice) goToFinish();
       if ($("#organizer-controls").hidden === false) paintOrganizer();
     } finally { polling = false; }
   }
@@ -109,7 +109,7 @@
       if (!seconds) {
         round.status = "ended";
         paintHome();
-        if (quiz && !quiz.practice) goToBoard();
+        if (quiz && !quiz.practice) goToFinish();
       }
     } else {
       $("#countdown-label").textContent = round?.status === "ended" ? "Scores are ready for everyone" : "Waiting for the organizer";
@@ -125,7 +125,8 @@
     try {
       await refreshRound();
       if (!round) return;
-      if (round.status === "ended" || player?.submittedAt) { goToBoard(); return; }
+      if (player?.submittedAt || (player && round.status === "ended")) { goToFinish(); return; }
+      if (round.status === "ended") { location.assign(boardUrl()); return; }
       if (player && round.status === "active") { openQuiz(round.questions, false); return; }
       if (player) return;
       $("#join-error").textContent = "";
@@ -216,11 +217,18 @@
     if (missing !== -1) { quiz.index = missing; renderQuestion(); $("#quiz-error").textContent = "Please answer this question before submitting."; return; }
     if (quiz.practice) { showPracticeResults(); return; }
     setSaving(true);
-    try { await api.rpc("quiz_submit_round", { p_member_token: token }); goToBoard(); }
+    try { await api.rpc("quiz_submit_round", { p_member_token: token }); goToFinish(); }
     catch (error) { $("#quiz-error").textContent = error.message; setSaving(false); }
   });
   $("#practice-open").addEventListener("click", () => {
-    const sample = areas.map((category) => bank.find((q) => q.category === category)).filter(Boolean);
+    const sample = areas.map((category) => {
+      const pool = bank.filter((q) => q.category === category);
+      return pool[Math.floor(Math.random() * pool.length)];
+    }).filter(Boolean);
+    for (let i = sample.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [sample[i], sample[j]] = [sample[j], sample[i]];
+    }
     const ids = new Set(sample.map((q) => q.id));
     openQuiz([...sample, ...bank.filter((q) => !ids.has(q.id))].slice(0, 10), true);
   });
