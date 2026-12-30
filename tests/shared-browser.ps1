@@ -140,8 +140,8 @@ try {
     $null = Js "document.querySelector('#organizer-open').click(); document.querySelector('#organizer-password').value = 'browser-only-fixture'; document.querySelector('#organizer-form').requestSubmit(document.querySelector('#organizer-form button[type=submit]'))"
     Wait-Js "!document.querySelector('#organizer-controls').hidden"
     Browser-Assert (Js "[...document.querySelectorAll('[data-organizer-only]')].every(e => !e.hidden)") 'Verified organizer login reveals leaderboard links'
-    Browser-Assert (Js "document.querySelector('#results-email') === null && document.querySelector('#results-email-form') === null && document.querySelector('#results-email-status').textContent.includes('setup pending')") 'Organizer has no recipient prompt and retains an honest disconnected-service status'
-    Browser-Assert (Js "document.querySelector('#email-results').disabled && JSON.parse(localStorage.getItem('test-shared-state')).emailRecipient === 'manager@example.com' && !window.fixtureCalls.includes('quiz_admin_set_email')") 'Opening organizer controls preserves the saved recipient without changing it or claiming email was sent'
+    Browser-Assert (Js "document.querySelector('#results-email, #results-email-form, #results-email-status, #email-results') === null && !document.querySelector('#organizer-dialog').textContent.toLowerCase().includes('email')") 'Organizer controls contain no email button, recipient prompt, or delivery-status text'
+    Browser-Assert (Js "JSON.parse(localStorage.getItem('test-shared-state')).emailRecipient === 'manager@example.com' && !window.fixtureCalls.includes('quiz_admin_set_email') && !window.fixtureCalls.includes('quiz_admin_queue_email')") 'Removing the organizer email UI leaves the saved recipient unchanged and sends no manual email request'
     $null = Js "document.querySelector('#start-round').click()"
     Wait-Js "document.querySelector('#quiz-dialog').open"
     Browser-Assert (Js "var r=document.querySelector('#quiz-next').getBoundingClientRect(); document.querySelector('#quiz-dialog').contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)) && getComputedStyle(document.querySelector('#party-console')).position === 'static'") 'The manager window stays behind quiz dialogs and cannot cover the controls'
@@ -296,12 +296,10 @@ try {
     $null = Cdp 'Page.navigate' @{ url = $base }
     Wait-Js "document.querySelector('#edition')?.textContent.includes('COMPLETE')"
     $null = Js "var s=JSON.parse(localStorage.getItem('test-shared-state')); s.emailEnabled=true; localStorage.setItem('test-shared-state',JSON.stringify(s)); document.querySelector('#organizer-open').click(); document.querySelector('#organizer-password').value='browser-only-fixture'; document.querySelector('#organizer-form').requestSubmit(document.querySelector('#organizer-form button'))"
-    Wait-Js "!document.querySelector('#organizer-controls').hidden && !document.querySelector('#email-results').disabled"
-    Browser-Assert (Js "document.querySelector('#results-email') === null && document.querySelector('#results-email-status').textContent.includes('manager@example.com') && document.querySelector('#organizer-dialog').scrollWidth <= document.querySelector('#organizer-dialog').clientWidth") 'Saved recipient is read-only and automatic email controls fit on mobile'
-    $null = Js "document.querySelector('#email-results').click()"
-    Wait-Js "document.querySelector('#results-email-status').textContent.includes('queued')"
-    Browser-Assert (Js "document.querySelector('#email-results').disabled && document.querySelector('#results-email-status').textContent.includes('after the shared deadline')") 'Completed results queue once, without pretending the email is already sent'
-    Screenshot 'organizer-email-mobile'
+    Wait-Js "!document.querySelector('#organizer-controls').hidden"
+    Browser-Assert (Js "document.querySelector('#results-email-status, #email-results') === null && !document.querySelector('#organizer-dialog').textContent.toLowerCase().includes('email') && document.querySelector('#organizer-dialog').scrollWidth <= document.querySelector('#organizer-dialog').clientWidth") 'Completed-round organizer controls remain email-free and fit on mobile even with the sender enabled'
+    Browser-Assert (Js "!document.querySelector('#new-round').disabled && document.querySelector('#start-round').disabled && JSON.parse(localStorage.getItem('test-shared-state')).emailRecipient === 'manager@example.com' && !window.fixtureCalls.includes('quiz_admin_queue_email')") 'Completed rounds keep new-lobby controls without changing email settings or triggering manual delivery'
+    Screenshot 'organizer-controls-mobile'
     $null = Cdp 'Page.navigate' @{ url = ($base + 'finish.html') }
     Wait-Js "document.querySelector('#finish-error')?.textContent.includes('Open this page from your quiz round')"
     Browser-Assert (Js "document.querySelector('#finish-thanks').hidden && !document.querySelector('#thank-you-image').hasAttribute('src')") 'A missing round never fabricates completion or displays the meme'

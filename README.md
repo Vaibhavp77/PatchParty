@@ -62,7 +62,7 @@ Creating a fresh lobby dispatches `patchparty:lobby`, refreshing banter without 
 
 ## Automatic manager email
 
-Results use the recipient already saved in the private database, never in source or public configuration. **Organizer controls** shows email status without asking for an address or offering a recipient editor. Once the service is connected, starting a round queues one email to the saved recipient. The configured server or local sender checks due results every minute, even when browser tabs are closed. The message includes a professional summary, ranked results, and an attached CSV with every recorded answer and correct answer. Workplace IDs are excluded.
+Results use the recipient already saved in the private database, never in source or public configuration. **Organizer controls** contains no email button, recipient editor, or email delivery-status text. Automatic sending is independent of that UI: once the service is connected, starting a round queues one email to the saved recipient. The configured server or local sender checks due results every minute, even when browser tabs are closed. The message includes a professional summary, ranked results, and an attached CSV with every recorded answer and correct answer. Workplace IDs are excluded.
 
 1. Create a [Brevo Free account](https://app.brevo.com/account/register), enable transactional sending, verify your sender, and create an API key. The free service currently allows 300 emails/day.
 2. In your own PowerShell terminal, save the sender and API key as a Windows-encrypted credential **outside this repository**:
