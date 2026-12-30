@@ -56,11 +56,12 @@
       if (motion.matches || document.hidden || document.body.classList.contains("party-paused") || document.querySelector("dialog[open]")) return;
       if (scene.matches(":hover, :focus-within")) return;
       beat = (beat + 1) % 8;
-      const action = ["hangout", "giggle", "floor", "recover"][Math.floor(beat / 2)];
+      const action = ["hangout", "giggle", "laugh", "cheer"][Math.floor(beat / 2)];
       scene.dataset.action = action;
       mascots.forEach(({ buddy, react }, index) => {
         react();
-        if (action === "floor") buddy.dataset.mood = "laugh";
+        if (action === "laugh") buddy.dataset.mood = "laugh";
+        if (action === "cheer") buddy.dataset.mood = index === beat % 2 ? "laugh" : "wink";
         if (action === "giggle") buddy.dataset.mood = index === beat % 2 ? "laugh" : "smile";
       });
     }, 1800);
