@@ -246,13 +246,13 @@
 .corner-buddy { --buddy-color: #3ca9ed; --buddy-stroke: #255279; width: 50px; flex: 0 0 50px; padding: 0; border: 0; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .corner-buddy-right { --buddy-color: #f06b77; --buddy-stroke: #8d374e; }
 .corner-buddy svg { display: block; width: 100%; overflow: visible; filter: drop-shadow(0 3px 2px #7356ed10); }
-.buddy-dancer { transform-box: fill-box; transform-origin: 50% 100%; animation: buddy-spar-left 3.6s ease-in-out infinite; }
-.corner-buddy-right .buddy-dancer { animation-name: buddy-spar-right; }
+.buddy-dancer { transform-box: fill-box; transform-origin: 50% 100%; animation: buddy-hangout 1.8s ease-in-out infinite; }
+.corner-buddy-right .buddy-dancer { animation-delay: -.45s; }
 .buddy-body { fill: var(--buddy-color); stroke: var(--buddy-stroke); stroke-width: 3; stroke-linejoin: round; }
 .buddy-face, .buddy-foot, .buddy-eye-white { fill: #fffaf4; stroke: var(--buddy-stroke); stroke-width: 2; }
 .buddy-pocket, .buddy-whiskers { fill: none; stroke: var(--buddy-stroke); stroke-width: 2; stroke-linecap: round; }
-.buddy-arm { fill: none; stroke: var(--buddy-color); stroke-width: 13; stroke-linecap: round; transform-box: fill-box; transform-origin: 80% 90%; animation: buddy-wave  .9s ease-in-out infinite alternate; }
-.buddy-arm-right { transform-origin: 0 100%; animation-delay: -.45s; }
+.buddy-arm { fill: none; stroke: var(--buddy-color); stroke-width: 13; stroke-linecap: round; transform-box: fill-box; transform-origin: 100% 0; animation: buddy-wave 1.8s ease-in-out infinite alternate; }
+.buddy-arm-right { transform-origin: 0 0; animation-delay: -.9s; }
 .buddy-shadow { fill: #a58cc630; }
 .buddy-eye, .buddy-wow, .buddy-laugh { fill: var(--buddy-stroke); }
 .buddy-nose { fill: #ec505e; stroke: var(--buddy-stroke); stroke-width: 2; }
@@ -270,8 +270,8 @@
 .corner-buddy[data-mood="laugh"] .buddy-smile { display: none; }
 .corner-buddy[data-mood="laugh"] .buddy-laugh { display: block; }
 .corner-buddy[data-mood="laugh"] .buddy-tears { display: block; }
-.corner-buddies[data-action="tease"] .buddy-dancer { animation: buddy-tease .6s ease-in-out infinite alternate; }
-.corner-buddies[data-action="tease"] .corner-buddy-right .buddy-dancer { animation-delay: -.3s; }
+.corner-buddies[data-action="giggle"] .buddy-dancer { animation: buddy-giggle .3s ease-in-out infinite alternate; }
+.corner-buddies[data-action="giggle"] .corner-buddy-right .buddy-dancer { animation-delay: -.15s; }
 .corner-buddies[data-action="floor"] .buddy-dancer { transform-origin: 50% 65%; animation: buddy-floor-left .6s ease-in-out infinite alternate; }
 .corner-buddies[data-action="floor"] .corner-buddy-right .buddy-dancer { animation-name: buddy-floor-right; }
 .corner-buddies[data-action="floor"] .buddy-foot { transform-box: fill-box; transform-origin: center; animation: buddy-kick .3s ease-in-out infinite alternate; }
@@ -281,10 +281,9 @@
 .corner-buddy:focus-visible { outline: 3px solid #b294e3; outline-offset: 3px; border-radius: 15px; }
 .home-page:has(dialog[open]) .corner-buddies { display: none; }
 .home-page .site-header { padding-right: 126px; }
-@keyframes buddy-spar-left { 0%, 100% { transform: rotate(-7deg); } 15%, 25% { transform: translateX(7px) rotate(12deg); } 40% { transform: translateX(-3px) rotate(-12deg); } 55%, 75% { transform: translateY(-4px) rotate(-5deg); } 65%, 85% { transform: translateY(0) rotate(5deg); } }
-@keyframes buddy-spar-right { 0%, 100% { transform: rotate(7deg); } 15%, 25% { transform: translateX(3px) rotate(12deg); } 35%, 45% { transform: translateX(-7px) rotate(-12deg); } 55%, 75% { transform: translateY(0) rotate(-5deg); } 65%, 85% { transform: translateY(-4px) rotate(5deg); } }
-@keyframes buddy-wave { from { transform: rotate(-25deg); } to { transform: rotate(35deg); } }
-@keyframes buddy-tease { from { transform: translateY(0) rotate(-8deg); } to { transform: translateY(-4px) rotate(8deg); } }
+@keyframes buddy-hangout { 0%, 100% { transform: rotate(-3deg); } 50% { transform: translateY(-4px) rotate(3deg); } }
+@keyframes buddy-wave { from { transform: rotate(-8deg); } to { transform: rotate(8deg); } }
+@keyframes buddy-giggle { from { transform: translateY(0) rotate(-3deg); } to { transform: translateY(-2px) rotate(3deg); } }
 @keyframes buddy-floor-left { from { transform: translate(12px, 3px) rotate(-78deg) scale(.74); } to { transform: translate(12px, 5px) rotate(-94deg) scale(.74); } }
 @keyframes buddy-floor-right { from { transform: translate(-40px, 5px) rotate(94deg) scale(.74); } to { transform: translate(-40px, 3px) rotate(78deg) scale(.74); } }
 @keyframes buddy-kick { to { transform: translateY(-6px) rotate(18deg); } }

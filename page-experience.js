@@ -7,7 +7,7 @@
     const moods = ["smile", "wow", "wink", "laugh"];
     const scene = document.createElement("div");
     scene.className = "corner-buddies";
-    scene.dataset.action = "spar";
+    scene.dataset.action = "hangout";
     scene.setAttribute("role", "group");
     scene.setAttribute("aria-label", "Playful robot-cat buddies");
     const mascots = ["Blue robot cat", "Red robot cat"].map((name, index) => {
@@ -34,8 +34,8 @@
             <path class="buddy-laugh" d="M46 71h28q-2 18-14 18T46 71Z"/>
             <path class="buddy-tears" d="M33 44q-12 10-5 13t5-13m54 0q12 10 5 13t-5-13"/>
             <path class="buddy-brow" d="m39 39 12-3m18 0 12 3"/>
-            <path class="buddy-arm buddy-arm-left" d="M32 98 18 88 12 78"/>
-            <path class="buddy-arm buddy-arm-right" d="m88 98 14-10 6-10"/>
+            <path class="buddy-arm buddy-arm-left" d="M32 98q-12 5-12 16"/>
+            <path class="buddy-arm buddy-arm-right" d="M88 98q12 5 12 16"/>
             <path class="buddy-collar" d="M39 88h42"/>
             <circle class="buddy-badge" cx="60" cy="93" r="7"/>
             <path class="buddy-bell" d="M55 92h10m-5 2v5"/>
@@ -56,12 +56,12 @@
       if (motion.matches || document.hidden || document.body.classList.contains("party-paused") || document.querySelector("dialog[open]")) return;
       if (scene.matches(":hover, :focus-within")) return;
       beat = (beat + 1) % 8;
-      const action = ["spar", "tease", "floor", "recover"][Math.floor(beat / 2)];
+      const action = ["hangout", "giggle", "floor", "recover"][Math.floor(beat / 2)];
       scene.dataset.action = action;
       mascots.forEach(({ buddy, react }, index) => {
         react();
         if (action === "floor") buddy.dataset.mood = "laugh";
-        if (action === "tease") buddy.dataset.mood = index === beat % 2 ? "laugh" : "wow";
+        if (action === "giggle") buddy.dataset.mood = index === beat % 2 ? "laugh" : "smile";
       });
     }, 1800);
   }
