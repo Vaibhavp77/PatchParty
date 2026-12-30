@@ -64,6 +64,12 @@ try {
     Wait-Js "document.querySelector('#practice-open')?.disabled === false"
     Browser-Assert (Js "document.querySelector('#site-status').textContent.includes('no shared results are being collected yet')") 'Missing Supabase connection is clearly disclosed'
     Browser-Assert (Js "document.documentElement.scrollWidth <= innerWidth") 'Desktop landing fits a project-hosted subpath'
+    Browser-Assert (Js "document.querySelectorAll('.corner-buddy').length === 2 && [...document.querySelectorAll('.corner-buddy')].every(e=>getComputedStyle(e).position==='fixed' && getComputedStyle(e.querySelector('.buddy-dancer')).animationName==='buddy-dance')") 'Two original dancing mascots sit in the home-page corners'
+    $null = Js "window.buddyMoods=new Set(); for(let i=0;i<4;i++){document.querySelector('.corner-buddy').click();window.buddyMoods.add(document.querySelector('.corner-buddy').dataset.mood)}"
+    Browser-Assert (Js "['smile','wow','wink','cheer'].every(mood=>window.buddyMoods.has(mood))") 'Clicking a corner mascot cycles smiling, surprised, winking and cheering reactions'
+    $null = Js "window.oldBuddyMood=document.querySelector('.corner-buddy-right').dataset.mood;document.activeElement?.blur()"
+    Wait-Js "document.querySelector('.corner-buddy-right').dataset.mood !== window.oldBuddyMood" 8
+    Browser-Assert (Js "document.querySelector('.corner-buddy-right').dataset.mood !== window.oldBuddyMood") 'Corner characters also change their reactions automatically while idle'
     Browser-Assert (Js "document.querySelector('#bank-count').textContent === '480' && document.querySelectorAll('.topic-tags > button').length === 15") 'Expanded bank and all 15 interactive topic chips are visible'
     $null = Js "document.querySelector('[data-topic-note]').click()"
     Browser-Assert (Js "document.querySelector('#topic-note').textContent.includes('Software updates') && document.querySelector('[data-topic-note]').getAttribute('aria-pressed') === 'true'") 'Topic chips reveal their own playful descriptions'
@@ -91,6 +97,7 @@ try {
     Screenshot 'team-hindi-meme'
     $null = Js "document.querySelector('#party-manager-pause').click(); document.querySelector('#party-chai').click()"
     Browser-Assert (Js "document.querySelector('#party-pause').getAttribute('aria-pressed') === 'true' && document.querySelector('#party-manager-pause').getAttribute('aria-pressed') === 'true' && getComputedStyle(document.querySelector('#party-console')).animationPlayState === 'paused' && document.querySelector('#party-cloud-content').getAnimations().length === 0 && document.querySelector('#party-chai-status').textContent.includes('Virtual chai #1') && !document.querySelector('.celebration-burst')") 'Pause synchronizes the window and clouds, stops the dance and slides, and preserves manual interactions'
+    Browser-Assert (Js "[...document.querySelectorAll('.corner-buddy .buddy-dancer, .corner-buddy .buddy-arm')].every(e=>getComputedStyle(e).animationPlayState==='paused')") 'The existing pause control also stops both mascots dancing'
     $null = Cdp 'Page.reload'
     Wait-Js "document.querySelector('#practice-open')?.disabled === false"
     Browser-Assert (Js "document.querySelector('#party-pause').getAttribute('aria-pressed') === 'true' && !document.querySelector('#party-console').open") 'Pause and minimize preferences survive a page reload'
@@ -101,12 +108,16 @@ try {
     $null = Js "document.querySelector('#practice-open').click()"
     Wait-Js "document.querySelectorAll('.answer-option').length === 4"
     Browser-Assert (Js "document.querySelector('#quiz-mode').textContent.includes('NOT ON THE LEADERBOARD')") 'Practice remains available without a backend'
+    Browser-Assert (Js "[...document.querySelectorAll('.corner-buddy')].every(e=>getComputedStyle(e).display==='none')") 'Opening the quiz hides both mascots so no question or answer is covered'
     $null = Js "window.quizLayoutOriginal={title:document.querySelector('#quiz-title').textContent,category:document.querySelector('#question-category').textContent,options:[...document.querySelectorAll('.answer-option > span:nth-of-type(2)')].map(e=>e.textContent)}; window.quizLayoutBank=await (await fetch('./questions.json')).json(); window.showLayoutQuestion=q=>{document.querySelector('#quiz-title').textContent=q.prompt;document.querySelector('#question-category').textContent=q.category;document.querySelectorAll('.answer-option > span:nth-of-type(2)').forEach((e,i)=>e.textContent=q.options[i])}; window.showLayoutQuestion(window.quizLayoutBank.find(q=>q.id==='q324'))"
-    foreach ($size in @(@{ width=320; height=568 }, @{ width=390; height=664 }, @{ width=667; height=375 }, @{ width=1440; height=900 })) {
+    foreach ($size in @(@{ width=320; height=568 }, @{ width=390; height=664 }, @{ width=667; height=375 }, @{ width=1366; height=768 }, @{ width=1440; height=900 })) {
         $null = Cdp 'Emulation.setDeviceMetricsOverride' @{ width=$size.width; height=$size.height; deviceScaleFactor=1; mobile=($size.width -lt 1000) }
+        Wait-Js "(()=>{const r=document.querySelector('#quiz-dialog').getBoundingClientRect();return r.width>=innerWidth*.9 && r.height>=innerHeight*.9})()"
+        Browser-Assert (Js "(()=>{const r=document.querySelector('#quiz-dialog').getBoundingClientRect();return r.width>=innerWidth*.9 && r.height>=innerHeight*.9})()") "The enlarged quiz uses at least 90% of the window width and height at $($size.width)x$($size.height)"
         Assert-QuizScreen "Longest real question, all four answers, timer and Next fit without scrolling at $($size.width)x$($size.height)"
         if ($size.width -eq 320) { Screenshot 'quiz-single-screen-small-mobile' }
         if ($size.width -eq 667) { Screenshot 'quiz-single-screen-landscape' }
+        if ($size.width -eq 1440) { Screenshot 'quiz-large-window-desktop' }
         $failures = Js "window.quizLayoutBank.filter(q=>{window.showLayoutQuestion(q);const dialog=document.querySelector('#quiz-dialog');const controls=[document.querySelector('#quiz-title'),document.querySelector('.timer'),document.querySelector('#quiz-next'),...document.querySelectorAll('.answer-option')];return dialog.scrollHeight>dialog.clientHeight+1 || controls.some(e=>{const r=e.getBoundingClientRect();return r.top<0 || r.bottom>innerHeight || r.left<0 || r.right>innerWidth})}).map(q=>q.id).join(',')"
         Browser-Assert ($failures -eq '') "All 480 real questions fit with every answer, timer and Next at $($size.width)x$($size.height); overflow IDs: $failures"
         $null = Js "window.showLayoutQuestion(window.quizLayoutBank.find(q=>q.id==='q324'))"
@@ -127,12 +138,14 @@ try {
     Browser-Assert (Js "window.PatchPartyCelebrate(); document.querySelector('.celebration-burst') === null") 'Reduced-motion preference suppresses confetti'
     Wait-Js "document.querySelector('#party-pause').disabled && document.querySelector('#party-manager-pause').disabled"
     Browser-Assert (Js "getComputedStyle(document.querySelector('#party-console')).animationName === 'none' && getComputedStyle(document.querySelector('.party-cloud-drift')).animationName === 'none'") 'Reduced motion stops both the dancing manager window and drifting cloud'
+    Browser-Assert (Js "[...document.querySelectorAll('.corner-buddy .buddy-dancer, .corner-buddy .buddy-arm')].every(e=>getComputedStyle(e).animationName==='none')") 'Reduced-motion preference keeps both corner characters still'
     $null = Js "window.stillMeme=document.querySelector('#party-meme-punch').textContent; document.querySelector('#party-meme-next').click()"
     Browser-Assert (Js "document.querySelector('#party-meme-punch').textContent !== window.stillMeme && document.querySelector('#party-cloud-content').getAnimations().length === 0") 'Reduced-motion users can still change jokes without a sliding animation'
     $null = Cdp 'Emulation.setEmulatedMedia' @{ features = @(@{ name = 'prefers-reduced-motion'; value = 'no-preference' }) }
     Wait-Js "!document.querySelector('#party-pause').disabled"
     $null = Cdp 'Emulation.setDeviceMetricsOverride' @{ width = 390; height = 844; deviceScaleFactor = 1; mobile = $true }
     Browser-Assert (Js "document.documentElement.scrollWidth <= innerWidth") 'Playful mobile overview has no horizontal overflow'
+    Browser-Assert (Js "[...document.querySelectorAll('.corner-buddy')].every(e=>{const r=e.getBoundingClientRect();return r.width<=58 && r.left>=0 && r.right<=innerWidth && r.bottom<=innerHeight})") 'Mobile mascots stay small and inside the screen corners'
     Screenshot 'friday-energy-mobile'
     $null = Cdp 'Emulation.setDeviceMetricsOverride' @{ width = 320; height = 750; deviceScaleFactor = 1; mobile = $true }
     Browser-Assert (Js "document.documentElement.scrollWidth <= innerWidth && document.querySelector('.round-summary').scrollWidth <= document.querySelector('.round-summary').clientWidth") 'Session details fit a narrow mobile viewport'
