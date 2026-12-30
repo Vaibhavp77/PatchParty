@@ -37,6 +37,9 @@ $Port = $listener.LocalEndpoint.Port
 $listener.Stop()
 $hostProcess = $null
 $serverLog = Join-Path $PSScriptRoot ('.server-' + [guid]::NewGuid().ToString('N'))
+function Assert-QuizScreen([string]$message) {
+    Browser-Assert (Js "(() => { const dialog=document.querySelector('#quiz-dialog'); const controls=[document.querySelector('#quiz-title'),document.querySelector('.timer'),document.querySelector('#quiz-next'),...document.querySelectorAll('.answer-option')]; return dialog.scrollHeight <= dialog.clientHeight+1 && controls.every(e=>{const r=e.getBoundingClientRect();return r.top>=0 && r.bottom<=innerHeight && r.left>=0 && r.right<=innerWidth}) })()") $message
+}
 try {
     $hostProcess = Start-Process -FilePath (Get-Process -Id $PID).Path -ArgumentList "-NoProfile -File `"$PSCommandPath`" -Serve -Port $Port" -RedirectStandardOutput "$serverLog.out" -RedirectStandardError "$serverLog.err" -PassThru
     $base = "http://127.0.0.1:$Port/PatchParty/"
@@ -98,6 +101,18 @@ try {
     $null = Js "document.querySelector('#practice-open').click()"
     Wait-Js "document.querySelectorAll('.answer-option').length === 4"
     Browser-Assert (Js "document.querySelector('#quiz-mode').textContent.includes('NOT ON THE LEADERBOARD')") 'Practice remains available without a backend'
+    $null = Js "window.quizLayoutOriginal={title:document.querySelector('#quiz-title').textContent,category:document.querySelector('#question-category').textContent,options:[...document.querySelectorAll('.answer-option > span:nth-of-type(2)')].map(e=>e.textContent)}; window.quizLayoutBank=await (await fetch('./questions.json')).json(); window.showLayoutQuestion=q=>{document.querySelector('#quiz-title').textContent=q.prompt;document.querySelector('#question-category').textContent=q.category;document.querySelectorAll('.answer-option > span:nth-of-type(2)').forEach((e,i)=>e.textContent=q.options[i])}; window.showLayoutQuestion(window.quizLayoutBank.find(q=>q.id==='q324'))"
+    foreach ($size in @(@{ width=320; height=568 }, @{ width=390; height=664 }, @{ width=667; height=375 }, @{ width=1440; height=900 })) {
+        $null = Cdp 'Emulation.setDeviceMetricsOverride' @{ width=$size.width; height=$size.height; deviceScaleFactor=1; mobile=($size.width -lt 1000) }
+        Assert-QuizScreen "Longest real question, all four answers, timer and Next fit without scrolling at $($size.width)x$($size.height)"
+        if ($size.width -eq 320) { Screenshot 'quiz-single-screen-small-mobile' }
+        if ($size.width -eq 667) { Screenshot 'quiz-single-screen-landscape' }
+        $failures = Js "window.quizLayoutBank.filter(q=>{window.showLayoutQuestion(q);const dialog=document.querySelector('#quiz-dialog');const controls=[document.querySelector('#quiz-title'),document.querySelector('.timer'),document.querySelector('#quiz-next'),...document.querySelectorAll('.answer-option')];return dialog.scrollHeight>dialog.clientHeight+1 || controls.some(e=>{const r=e.getBoundingClientRect();return r.top<0 || r.bottom>innerHeight || r.left<0 || r.right>innerWidth})}).map(q=>q.id).join(',')"
+        Browser-Assert ($failures -eq '') "All 480 real questions fit with every answer, timer and Next at $($size.width)x$($size.height); overflow IDs: $failures"
+        $null = Js "window.showLayoutQuestion(window.quizLayoutBank.find(q=>q.id==='q324'))"
+    }
+    $null = Js "document.querySelector('#quiz-title').textContent=window.quizLayoutOriginal.title; document.querySelector('#question-category').textContent=window.quizLayoutOriginal.category; document.querySelectorAll('.answer-option > span:nth-of-type(2)').forEach((e,i)=>e.textContent=window.quizLayoutOriginal.options[i])"
+    $null = Cdp 'Emulation.setDeviceMetricsOverride' @{ width=1440; height=1150; deviceScaleFactor=1; mobile=$false }
     $null = Js "document.querySelector('#quiz-next').click()"
     Browser-Assert (Js "document.querySelector('#quiz-error').textContent.includes('Select an answer')") 'Missing answers show a helpful prompt'
     for ($i = 0; $i -lt 10; $i++) {
@@ -146,6 +161,7 @@ try {
     Wait-Js "document.querySelector('#quiz-dialog').open"
     Browser-Assert (Js "var r=document.querySelector('#quiz-next').getBoundingClientRect(); document.querySelector('#quiz-dialog').contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)) && getComputedStyle(document.querySelector('#party-console')).position === 'static'") 'The manager window stays behind quiz dialogs and cannot cover the controls'
     Browser-Assert (Js "/^0:1[0-5]$/.test(document.querySelector('#quiz-timer').textContent) && document.querySelector('#timer-caption').textContent === 'this question'") 'Organizer start opens a 15-second question countdown instead of a three-minute timer'
+    Assert-QuizScreen 'Live desktop quiz shows the question, every answer, timer and Next without scrolling'
     Browser-Assert (Js "document.querySelector('#quiz-back').hidden && [...document.querySelectorAll('.question-dot')].every(e => e.disabled)") 'Live questions cannot be revisited or skipped through navigation dots'
     $null = Js "sessionStorage.removeItem('patchparty-organizer')"
     $null = Js "document.querySelector('.answer-option input').click()"
@@ -327,6 +343,7 @@ try {
     Screenshot 'question-timer-desktop'
     $null = Cdp 'Emulation.setDeviceMetricsOverride' @{ width = 320; height = 750; deviceScaleFactor = 1; mobile = $true }
     Browser-Assert (Js "document.querySelector('#quiz-dialog').scrollWidth <= document.querySelector('#quiz-dialog').clientWidth && document.querySelector('.timer').getBoundingClientRect().right <= innerWidth") 'The question timer and quiz controls fit a narrow mobile screen'
+    Assert-QuizScreen 'Live mobile question, every answer, timer and Next are visible together without scrolling'
     Screenshot 'question-timer-mobile'
     $null = Js "var s = JSON.parse(localStorage.getItem('test-shared-state')); s.questionStartedAt = new Date(Date.now()-31000).toISOString(); localStorage.setItem('test-shared-state', JSON.stringify(s))"
     Wait-Js "document.querySelector('#quiz-question-number').textContent.includes('QUESTION 05')"
