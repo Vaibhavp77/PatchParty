@@ -7,6 +7,7 @@
     const moods = ["smile", "wow", "wink", "laugh"];
     const scene = document.createElement("div");
     scene.className = "corner-buddies";
+    scene.dataset.action = "spar";
     scene.setAttribute("role", "group");
     scene.setAttribute("aria-label", "Playful robot-cat buddies");
     const mascots = ["Blue robot cat", "Red robot cat"].map((name, index) => {
@@ -22,20 +23,22 @@
             <ellipse class="buddy-body" cx="60" cy="103" rx="32" ry="31"/>
             <ellipse class="buddy-face" cx="60" cy="108" rx="22" ry="21"/>
             <path class="buddy-pocket" d="M47 109h26q-1 19-13 19t-13-19Z"/>
-            <path class="buddy-ear" d="M27 37 25 12 47 27m26 0 22-15-2 25"/>
-            <ellipse class="buddy-body" cx="60" cy="53" rx="43" ry="37"/>
-            <ellipse class="buddy-face" cx="60" cy="61" rx="33" ry="27"/>
+            <ellipse class="buddy-body" cx="60" cy="49" rx="46" ry="42"/>
+            <ellipse class="buddy-face" cx="60" cy="57" rx="37" ry="32"/>
             <path class="buddy-whiskers" d="m31 58-19-4m20 12-21 4m78-12 19-4m-20 12 21 4"/>
             <ellipse class="buddy-cheek" cx="36" cy="65" rx="6" ry="4"/><ellipse class="buddy-cheek" cx="84" cy="65" rx="6" ry="4"/>
-            <ellipse class="buddy-eye buddy-eye-left" cx="46" cy="50" rx="4" ry="6"/><ellipse class="buddy-eye buddy-eye-right" cx="74" cy="50" rx="4" ry="6"/>
-            <path class="buddy-nose" d="m55 61 5 5 5-5Z"/>
-            <path class="buddy-smile" d="M47 71q13 16 26 0"/><ellipse class="buddy-wow" cx="60" cy="76" rx="7" ry="9"/>
+            <ellipse class="buddy-eye-white" cx="49" cy="36" rx="11" ry="14"/><ellipse class="buddy-eye-white" cx="71" cy="36" rx="11" ry="14"/>
+            <ellipse class="buddy-eye buddy-eye-left" cx="53" cy="39" rx="3" ry="5"/><ellipse class="buddy-eye buddy-eye-right" cx="67" cy="39" rx="3" ry="5"/>
+            <circle class="buddy-nose" cx="60" cy="54" r="6"/>
+            <path class="buddy-smile" d="M60 60v10M38 66q22 30 44 0"/><ellipse class="buddy-wow" cx="60" cy="76" rx="7" ry="9"/>
             <path class="buddy-laugh" d="M46 71h28q-2 18-14 18T46 71Z"/>
+            <path class="buddy-tears" d="M33 44q-12 10-5 13t5-13m54 0q12 10 5 13t-5-13"/>
             <path class="buddy-brow" d="m39 39 12-3m18 0 12 3"/>
             <path class="buddy-arm buddy-arm-left" d="M32 98 18 88 12 78"/>
             <path class="buddy-arm buddy-arm-right" d="m88 98 14-10 6-10"/>
             <path class="buddy-collar" d="M39 88h42"/>
-            <path class="buddy-badge" d="m60 87 5 6-5 6-5-6Z"/>
+            <circle class="buddy-badge" cx="60" cy="93" r="7"/>
+            <path class="buddy-bell" d="M55 92h10m-5 2v5"/>
           </g>
         </svg>`;
       let mood = index * 2;
@@ -48,9 +51,18 @@
       return { buddy, react };
     });
     document.body.append(scene);
+    let beat = 0;
     setInterval(() => {
       if (motion.matches || document.hidden || document.body.classList.contains("party-paused") || document.querySelector("dialog[open]")) return;
-      mascots.forEach(({ buddy, react }) => { if (!buddy.matches(":hover, :focus-within")) react(); });
+      if (scene.matches(":hover, :focus-within")) return;
+      beat = (beat + 1) % 8;
+      const action = ["spar", "tease", "floor", "recover"][Math.floor(beat / 2)];
+      scene.dataset.action = action;
+      mascots.forEach(({ buddy, react }, index) => {
+        react();
+        if (action === "floor") buddy.dataset.mood = "laugh";
+        if (action === "tease") buddy.dataset.mood = index === beat % 2 ? "laugh" : "wow";
+      });
     }, 1800);
   }
   let hype = 25;

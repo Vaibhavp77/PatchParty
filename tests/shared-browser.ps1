@@ -71,6 +71,14 @@ try {
     $null = Js "window.oldBuddyMood=document.querySelector('.corner-buddy-right').dataset.mood;document.activeElement?.blur()"
     Wait-Js "document.querySelector('.corner-buddy-right').dataset.mood !== window.oldBuddyMood" 8
     Browser-Assert (Js "document.querySelector('.corner-buddy-right').dataset.mood !== window.oldBuddyMood") 'Corner characters also change their reactions automatically while idle'
+    Browser-Assert (Js "document.querySelectorAll('.buddy-ear').length===0 && document.querySelectorAll('.buddy-eye-white').length===4 && document.querySelectorAll('circle.buddy-badge').length===2") 'Reference-inspired round robot cats replace pointed ears with big white eyes and round collar bells'
+    Wait-Js "document.querySelector('.corner-buddies').dataset.action==='floor'" 12
+    Browser-Assert (Js "[...document.querySelectorAll('.corner-buddy')].every(e=>e.dataset.mood==='laugh' && getComputedStyle(e.querySelector('.buddy-tears')).display!=='none' && getComputedStyle(e.querySelector('.buddy-dancer')).animationName.startsWith('buddy-floor-') && getComputedStyle(e.querySelector('.buddy-foot')).animationName==='buddy-kick')") 'Both buddies automatically lie down laughing with tears and kicking feet'
+    Browser-Assert (Js "(()=>{const dancers=[...document.querySelectorAll('.buddy-dancer')],animations=dancers.map(e=>e.getAnimations()[0]);animations.forEach(a=>a.pause());let fits=true;for(const t of [0,150,300,450,600]){animations.forEach(a=>a.currentTime=t);fits&&=dancers.every(e=>{const r=e.getBoundingClientRect();return r.left>=0 && r.right<=document.documentElement.clientWidth && r.top>=0})}animations.forEach(a=>a.play());return fits})()") 'Both lying-down characters remain fully inside the screen throughout the laughter animation'
+    Screenshot 'round-buddies-floor-laugh'
+    Wait-Js "document.querySelector('.corner-buddies').dataset.action==='recover'" 6
+    Browser-Assert (Js "[...document.querySelectorAll('.buddy-dancer')].every(e=>getComputedStyle(e).animationName.startsWith('buddy-getup-'))") 'The buddies get back up before repeating their playful fight'
+    Wait-Js "document.querySelector('.corner-buddies').dataset.action==='spar'" 6
     Browser-Assert (Js "document.querySelector('#bank-count').textContent === '480' && document.querySelectorAll('.topic-tags > button').length === 15") 'Expanded bank and all 15 interactive topic chips are visible'
     $null = Js "document.querySelector('[data-topic-note]').click()"
     Browser-Assert (Js "document.querySelector('#topic-note').textContent.includes('Software updates') && document.querySelector('[data-topic-note]').getAttribute('aria-pressed') === 'true'") 'Topic chips reveal their own playful descriptions'
