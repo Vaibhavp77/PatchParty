@@ -4,46 +4,54 @@
   const $ = (selector) => document.querySelector(selector);
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   if (document.body.classList.contains("home-page")) {
-    const moods = ["smile", "wow", "wink", "cheer"];
-    const captions = ["Friday feet: ON!", "Oho! Kya scene hai!", "You got this!", "Chai pe dance!"];
-    const mascots = ["Chai buddy", "Disco bot"].map((name, index) => {
+    const moods = ["smile", "wow", "wink", "laugh"];
+    const scene = document.createElement("div");
+    scene.className = "corner-buddies";
+    scene.setAttribute("role", "group");
+    scene.setAttribute("aria-label", "Playful robot-cat buddies");
+    const mascots = ["Blue robot cat", "Red robot cat"].map((name, index) => {
       const buddy = document.createElement("button");
       buddy.type = "button";
       buddy.className = `corner-buddy corner-buddy-${index ? "right" : "left"}`;
       buddy.dataset.mood = moods[index * 2];
       buddy.setAttribute("aria-label", `${name}: change expression`);
-      buddy.innerHTML = `<span class="buddy-caption" aria-hidden="true">${captions[index * 2]}</span>
-        <svg viewBox="0 0 120 150" aria-hidden="true" focusable="false">
-          <ellipse class="buddy-shadow" cx="60" cy="142" rx="31" ry="5"/>
+      buddy.innerHTML = `<svg viewBox="0 0 120 150" aria-hidden="true" focusable="false">
+          <ellipse class="buddy-shadow" cx="60" cy="142" rx="34" ry="5"/>
           <g class="buddy-dancer">
-            <path class="buddy-leg buddy-leg-left" d="M47 109v19l-13 6"/>
-            <path class="buddy-leg buddy-leg-right" d="M73 109v19l13 6"/>
-            <path class="buddy-arm buddy-arm-left" d="M31 70 17 58 11 42"/>
-            <path class="buddy-arm buddy-arm-right" d="m89 70 14-12 6-16"/>
-            ${index ? '<path class="buddy-antenna" d="M60 32V18"/><circle class="buddy-antenna-tip" cx="60" cy="14" r="6"/>' : '<path class="buddy-steam" d="M47 26c-11-9 10-12 0-22m20 22c-11-9 10-12 0-22"/><path class="buddy-handle" d="M90 53h8c22 0 22 33-1 33h-8"/>'}
-            <rect class="buddy-body" x="27" y="34" width="66" height="80" rx="${index ? "22" : "16"}"/>
-            <path class="buddy-shine" d="M38 52v13"/>
-            <ellipse class="buddy-cheek" cx="40" cy="83" rx="7" ry="4"/><ellipse class="buddy-cheek" cx="80" cy="83" rx="7" ry="4"/>
-            <ellipse class="buddy-eye buddy-eye-left" cx="46" cy="69" rx="4" ry="6"/><ellipse class="buddy-eye buddy-eye-right" cx="74" cy="69" rx="4" ry="6"/>
-            <path class="buddy-smile" d="M48 87q12 16 24 0"/><ellipse class="buddy-wow" cx="60" cy="90" rx="7" ry="9"/>
-            <path class="buddy-brow" d="m40 57 10-3m20 0 10 3"/>
-            <path class="buddy-badge" d="m60 99 2 4 5 1-4 3 1 4-4-2-4 2 1-4-4-3 5-1Z"/>
+            <ellipse class="buddy-foot" cx="43" cy="133" rx="15" ry="8"/><ellipse class="buddy-foot" cx="77" cy="133" rx="15" ry="8"/>
+            <ellipse class="buddy-body" cx="60" cy="103" rx="32" ry="31"/>
+            <ellipse class="buddy-face" cx="60" cy="108" rx="22" ry="21"/>
+            <path class="buddy-pocket" d="M47 109h26q-1 19-13 19t-13-19Z"/>
+            <path class="buddy-ear" d="M27 37 25 12 47 27m26 0 22-15-2 25"/>
+            <ellipse class="buddy-body" cx="60" cy="53" rx="43" ry="37"/>
+            <ellipse class="buddy-face" cx="60" cy="61" rx="33" ry="27"/>
+            <path class="buddy-whiskers" d="m31 58-19-4m20 12-21 4m78-12 19-4m-20 12 21 4"/>
+            <ellipse class="buddy-cheek" cx="36" cy="65" rx="6" ry="4"/><ellipse class="buddy-cheek" cx="84" cy="65" rx="6" ry="4"/>
+            <ellipse class="buddy-eye buddy-eye-left" cx="46" cy="50" rx="4" ry="6"/><ellipse class="buddy-eye buddy-eye-right" cx="74" cy="50" rx="4" ry="6"/>
+            <path class="buddy-nose" d="m55 61 5 5 5-5Z"/>
+            <path class="buddy-smile" d="M47 71q13 16 26 0"/><ellipse class="buddy-wow" cx="60" cy="76" rx="7" ry="9"/>
+            <path class="buddy-laugh" d="M46 71h28q-2 18-14 18T46 71Z"/>
+            <path class="buddy-brow" d="m39 39 12-3m18 0 12 3"/>
+            <path class="buddy-arm buddy-arm-left" d="M32 98 18 88 12 78"/>
+            <path class="buddy-arm buddy-arm-right" d="m88 98 14-10 6-10"/>
+            <path class="buddy-collar" d="M39 88h42"/>
+            <path class="buddy-badge" d="m60 87 5 6-5 6-5-6Z"/>
           </g>
         </svg>`;
       let mood = index * 2;
       function react() {
         mood = (mood + 1) % moods.length;
         buddy.dataset.mood = moods[mood];
-        buddy.querySelector(".buddy-caption").textContent = captions[mood];
       }
       buddy.addEventListener("click", react);
-      document.body.append(buddy);
+      scene.append(buddy);
       return { buddy, react };
     });
+    document.body.append(scene);
     setInterval(() => {
       if (motion.matches || document.hidden || document.body.classList.contains("party-paused") || document.querySelector("dialog[open]")) return;
       mascots.forEach(({ buddy, react }) => { if (!buddy.matches(":hover, :focus-within")) react(); });
-    }, 6000);
+    }, 1800);
   }
   let hype = 25;
   $("#hype-boost")?.addEventListener("click", () => {

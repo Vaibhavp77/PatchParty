@@ -242,47 +242,42 @@
 @media (max-height: 450px) {
   .home-page .quiz-dialog[open]:has(#quiz-play:not([hidden])) { padding: 8px 15px; }
 }
-.corner-buddy { --buddy-color: #e4d4fa; --buddy-stroke: #7956a6; position: fixed; z-index: 20; bottom: 13px; width: 92px; padding: 0; border: 0; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.corner-buddy-left { left: 18px; }
-.corner-buddy-right { --buddy-color: #cdebd9; --buddy-stroke: #577e70; right: 18px; }
+.corner-buddies { position: fixed; z-index: 20; top: 8px; right: 10px; display: flex; width: 100px; height: 66px; align-items: flex-end; }
+.corner-buddy { --buddy-color: #3ca9ed; --buddy-stroke: #255279; width: 50px; flex: 0 0 50px; padding: 0; border: 0; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.corner-buddy-right { --buddy-color: #f06b77; --buddy-stroke: #8d374e; }
 .corner-buddy svg { display: block; width: 100%; overflow: visible; filter: drop-shadow(0 3px 2px #7356ed10); }
-.buddy-dancer { transform-box: fill-box; transform-origin: 50% 100%; animation: buddy-dance 1.8s ease-in-out infinite; }
-.corner-buddy-right .buddy-dancer { animation-delay: -.9s; }
-.buddy-body, .buddy-handle { fill: var(--buddy-color); stroke: var(--buddy-stroke); stroke-width: 3; }
-.buddy-arm, .buddy-leg, .buddy-antenna, .buddy-steam { fill: none; stroke: var(--buddy-stroke); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
-.buddy-steam { stroke-width: 3; opacity: .6; }
-.buddy-arm { transform-box: fill-box; transform-origin: 80% 90%; animation: buddy-wave 1.2s ease-in-out infinite alternate; }
-.buddy-arm-right { transform-origin: 0 100%; animation-delay: -.6s; }
-.buddy-leg { stroke-width: 8; }
+.buddy-dancer { transform-box: fill-box; transform-origin: 50% 100%; animation: buddy-spar-left 3.6s ease-in-out infinite; }
+.corner-buddy-right .buddy-dancer { animation-name: buddy-spar-right; }
+.buddy-body, .buddy-ear { fill: var(--buddy-color); stroke: var(--buddy-stroke); stroke-width: 3; stroke-linejoin: round; }
+.buddy-face, .buddy-foot { fill: #fffaf4; stroke: var(--buddy-stroke); stroke-width: 2; }
+.buddy-pocket, .buddy-whiskers { fill: none; stroke: var(--buddy-stroke); stroke-width: 2; stroke-linecap: round; }
+.buddy-arm { fill: none; stroke: var(--buddy-color); stroke-width: 13; stroke-linecap: round; transform-box: fill-box; transform-origin: 80% 90%; animation: buddy-wave  .9s ease-in-out infinite alternate; }
+.buddy-arm-right { transform-origin: 0 100%; animation-delay: -.45s; }
 .buddy-shadow { fill: #a58cc630; }
-.buddy-eye, .buddy-wow { fill: var(--buddy-stroke); }
+.buddy-eye, .buddy-wow, .buddy-laugh, .buddy-nose { fill: var(--buddy-stroke); }
 .buddy-smile, .buddy-brow { fill: none; stroke: var(--buddy-stroke); stroke-width: 3; stroke-linecap: round; }
-.buddy-brow, .buddy-wow { display: none; }
+.buddy-brow, .buddy-wow, .buddy-laugh { display: none; }
 .buddy-cheek { fill: #eea8bb; opacity: .65; }
-.buddy-shine { fill: none; stroke: #fff9; stroke-width: 5; stroke-linecap: round; }
-.buddy-badge, .buddy-antenna-tip { fill: #f5ce76; }
-.buddy-caption { position: absolute; bottom: calc(100% + 2px); left: 0; width: 105px; padding: 7px 8px; border: 1px solid #e0d1ef; border-radius: 11px 11px 11px 2px; color: #9474aa; background: #fffdf6f2; font-size: 8px; font-weight: 650; line-height: 1.5; transform: rotate(-4deg); pointer-events: none; }
-.corner-buddy-right .buddy-caption { left: auto; right: 0; border-radius: 11px 11px 2px 11px; transform: rotate(4deg); }
+.buddy-collar { stroke: var(--buddy-stroke); stroke-width: 5; stroke-linecap: round; }
+.buddy-badge { fill: #f5ce76; }
 .corner-buddy[data-mood="wow"] .buddy-smile { display: none; }
 .corner-buddy[data-mood="wow"] .buddy-wow, .corner-buddy[data-mood="wow"] .buddy-brow { display: block; }
 .corner-buddy[data-mood="wink"] .buddy-eye-right { ry: 1.5px; }
-.corner-buddy[data-mood="cheer"] .buddy-eye { ry: 2px; }
-.corner-buddy[data-mood="cheer"] .buddy-smile { stroke-width: 5; }
-.corner-buddy:hover *, .corner-buddy:focus-visible *, .party-paused .corner-buddy * { animation-play-state: paused; }
+.corner-buddy[data-mood="laugh"] .buddy-eye { ry: 1.5px; }
+.corner-buddy[data-mood="laugh"] .buddy-smile { display: none; }
+.corner-buddy[data-mood="laugh"] .buddy-laugh { display: block; }
+.corner-buddies:hover *, .corner-buddies:focus-within *, .party-paused .corner-buddies * { animation-play-state: paused; }
 .corner-buddy:focus-visible { outline: 3px solid #b294e3; outline-offset: 3px; border-radius: 15px; }
-.home-page:has(dialog[open]) .corner-buddy { display: none; }
-@keyframes buddy-dance { 0%, 100% { transform: translateY(0) rotate(-7deg); } 25% { transform: translateY(-7px) rotate(0); } 50% { transform: translateY(0) rotate(7deg); } 75% { transform: translateY(-5px) rotate(0); } }
-@keyframes buddy-wave { from { transform: rotate(-12deg); } to { transform: rotate(18deg); } }
-@media (max-width: 1250px) {
-  .corner-buddy { width: 58px; bottom: 8px; }
-  .corner-buddy-left { left: 5px; }
-  .corner-buddy-right { right: 5px; }
-  .buddy-caption { width: 83px; font-size: 7px; padding: 5px 6px; }
-  .home-page .site-footer { padding-bottom: 130px; }
+.home-page:has(dialog[open]) .corner-buddies { display: none; }
+.home-page .site-header { padding-right: 126px; }
+@keyframes buddy-spar-left { 0%, 100% { transform: rotate(-7deg); } 15%, 25% { transform: translateX(7px) rotate(12deg); } 40% { transform: translateX(-3px) rotate(-12deg); } 55%, 75% { transform: translateY(-4px) rotate(-5deg); } 65%, 85% { transform: translateY(0) rotate(5deg); } }
+@keyframes buddy-spar-right { 0%, 100% { transform: rotate(7deg); } 15%, 25% { transform: translateX(3px) rotate(12deg); } 35%, 45% { transform: translateX(-7px) rotate(-12deg); } 55%, 75% { transform: translateY(0) rotate(-5deg); } 65%, 85% { transform: translateY(-4px) rotate(5deg); } }
+@keyframes buddy-wave { from { transform: rotate(-25deg); } to { transform: rotate(35deg); } }
+@media (max-width: 760px) {
+  .home-page .site-header { padding-top: 64px; padding-right: 28px; height: 149px; }
 }
-@media (max-width: 480px) {
-  .corner-buddy { width: 45px; }
-  .buddy-caption { width: 72px; font-size: 6px; padding: 4px; }
+@media (max-width: 390px) {
+  .home-page .site-header { padding-right: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .corner-buddy * { animation: none; }

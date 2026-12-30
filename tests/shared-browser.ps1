@@ -64,9 +64,10 @@ try {
     Wait-Js "document.querySelector('#practice-open')?.disabled === false"
     Browser-Assert (Js "document.querySelector('#site-status').textContent.includes('no shared results are being collected yet')") 'Missing Supabase connection is clearly disclosed'
     Browser-Assert (Js "document.documentElement.scrollWidth <= innerWidth") 'Desktop landing fits a project-hosted subpath'
-    Browser-Assert (Js "document.querySelectorAll('.corner-buddy').length === 2 && [...document.querySelectorAll('.corner-buddy')].every(e=>getComputedStyle(e).position==='fixed' && getComputedStyle(e.querySelector('.buddy-dancer')).animationName==='buddy-dance')") 'Two original dancing mascots sit in the home-page corners'
+    Browser-Assert (Js "document.querySelectorAll('.corner-buddy').length === 2 && getComputedStyle(document.querySelector('.corner-buddies')).position==='fixed' && [...document.querySelectorAll('.corner-buddy')].every(e=>getComputedStyle(e.querySelector('.buddy-dancer')).animationName.startsWith('buddy-spar-'))") 'Two tiny robot cats play-fight in one fixed corner scene'
+    Browser-Assert (Js "(()=>{const scene=document.querySelector('.corner-buddies'),r=scene.getBoundingClientRect();return r.top>=0 && r.top<15 && document.documentElement.clientWidth-r.right<=15 && r.width<=110 && r.height<=70 && !scene.textContent.trim() && !scene.querySelector('.buddy-caption,.buddy-steam,.buddy-handle') && getComputedStyle(scene.querySelector('.corner-buddy-left')).getPropertyValue('--buddy-color').trim()==='#3ca9ed' && getComputedStyle(scene.querySelector('.corner-buddy-right')).getPropertyValue('--buddy-color').trim()==='#f06b77'})()") 'The blue and red cats are tiny at top-right with no captions, chai, or thought bubbles'
     $null = Js "window.buddyMoods=new Set(); for(let i=0;i<4;i++){document.querySelector('.corner-buddy').click();window.buddyMoods.add(document.querySelector('.corner-buddy').dataset.mood)}"
-    Browser-Assert (Js "['smile','wow','wink','cheer'].every(mood=>window.buddyMoods.has(mood))") 'Clicking a corner mascot cycles smiling, surprised, winking and cheering reactions'
+    Browser-Assert (Js "['smile','wow','wink','laugh'].every(mood=>window.buddyMoods.has(mood))") 'Clicking a robot cat cycles smiling, surprised, winking and laughing reactions'
     $null = Js "window.oldBuddyMood=document.querySelector('.corner-buddy-right').dataset.mood;document.activeElement?.blur()"
     Wait-Js "document.querySelector('.corner-buddy-right').dataset.mood !== window.oldBuddyMood" 8
     Browser-Assert (Js "document.querySelector('.corner-buddy-right').dataset.mood !== window.oldBuddyMood") 'Corner characters also change their reactions automatically while idle'
@@ -108,7 +109,7 @@ try {
     $null = Js "document.querySelector('#practice-open').click()"
     Wait-Js "document.querySelectorAll('.answer-option').length === 4"
     Browser-Assert (Js "document.querySelector('#quiz-mode').textContent.includes('NOT ON THE LEADERBOARD')") 'Practice remains available without a backend'
-    Browser-Assert (Js "[...document.querySelectorAll('.corner-buddy')].every(e=>getComputedStyle(e).display==='none')") 'Opening the quiz hides both mascots so no question or answer is covered'
+    Browser-Assert (Js "getComputedStyle(document.querySelector('.corner-buddies')).display==='none'") 'Opening the quiz hides both mascots so no question or answer is covered'
     $null = Js "window.quizLayoutOriginal={title:document.querySelector('#quiz-title').textContent,category:document.querySelector('#question-category').textContent,options:[...document.querySelectorAll('.answer-option > span:nth-of-type(2)')].map(e=>e.textContent)}; window.quizLayoutBank=await (await fetch('./questions.json')).json(); window.showLayoutQuestion=q=>{document.querySelector('#quiz-title').textContent=q.prompt;document.querySelector('#question-category').textContent=q.category;document.querySelectorAll('.answer-option > span:nth-of-type(2)').forEach((e,i)=>e.textContent=q.options[i])}; window.showLayoutQuestion(window.quizLayoutBank.find(q=>q.id==='q324'))"
     foreach ($size in @(@{ width=320; height=568 }, @{ width=390; height=664 }, @{ width=667; height=375 }, @{ width=1366; height=768 }, @{ width=1440; height=900 })) {
         $null = Cdp 'Emulation.setDeviceMetricsOverride' @{ width=$size.width; height=$size.height; deviceScaleFactor=1; mobile=($size.width -lt 1000) }
@@ -145,7 +146,10 @@ try {
     Wait-Js "!document.querySelector('#party-pause').disabled"
     $null = Cdp 'Emulation.setDeviceMetricsOverride' @{ width = 390; height = 844; deviceScaleFactor = 1; mobile = $true }
     Browser-Assert (Js "document.documentElement.scrollWidth <= innerWidth") 'Playful mobile overview has no horizontal overflow'
-    Browser-Assert (Js "[...document.querySelectorAll('.corner-buddy')].every(e=>{const r=e.getBoundingClientRect();return r.width<=58 && r.left>=0 && r.right<=innerWidth && r.bottom<=innerHeight})") 'Mobile mascots stay small and inside the screen corners'
+    Browser-Assert (Js "(()=>{const r=document.querySelector('.corner-buddies').getBoundingClientRect(),h=document.querySelector('.site-header .brand').getBoundingClientRect();return r.width<=110 && r.left>=0 && r.right<=innerWidth && r.top<15 && r.bottom<=h.top && [...document.querySelectorAll('.corner-buddy')].every(e=>e.getBoundingClientRect().width<=50)})()") 'Mobile robot cats stay tiny at top-right without covering the header'
+    $null = Js "window.scrollTo(0,400)"
+    Browser-Assert (Js "document.querySelector('.corner-buddies').getBoundingClientRect().top===8") 'The play-fighting pair stays fixed at the top when the page scrolls'
+    $null = Js "window.scrollTo(0,0)"
     Screenshot 'friday-energy-mobile'
     $null = Cdp 'Emulation.setDeviceMetricsOverride' @{ width = 320; height = 750; deviceScaleFactor = 1; mobile = $true }
     Browser-Assert (Js "document.documentElement.scrollWidth <= innerWidth && document.querySelector('.round-summary').scrollWidth <= document.querySelector('.round-summary').clientWidth") 'Session details fit a narrow mobile viewport'
